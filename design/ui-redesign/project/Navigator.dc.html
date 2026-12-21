@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Go To and Encyclopedia</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#07080C}
+a{color:#FFB547;transition:color 100ms ease-out}a:hover{color:#FFD08A}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.cap{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#A39E92}
+kbd{font-family:'JetBrains Mono',monospace;font-size:12px;min-width:22px;height:22px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #4A4E5A;color:#ECE6D6;background:#151821;box-sizing:border-box}
+.ch{--c:10px;--e:#2E3240;clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c));background-image:linear-gradient(135deg,transparent calc(var(--c)*.66),var(--e) calc(var(--c)*.66) calc(var(--c)*.77),transparent 0),linear-gradient(315deg,transparent calc(var(--c)*.66),var(--e) calc(var(--c)*.66) calc(var(--c)*.77),transparent 0);background-size:var(--c) var(--c);background-position:0 0,100% 100%;background-repeat:no-repeat;background-origin:border-box}
+.plate{background-color:#0E1018F5;border:1px solid #2E3240}
+.row{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 12px;color:#ECE6D6;text-decoration:none;font-size:16px;transition:background-color 100ms ease-out}
+.row:hover{background-color:#151821;color:#ECE6D6}
+.chip{min-height:32px;padding:0 10px;display:inline-flex;align-items:center;border:1px solid #2E3240;font-size:13px;color:#C9C3B4;text-decoration:none;transition:border-color 100ms ease-out,color 100ms ease-out}.chip:hover{border-color:#8FD3E8;color:#ECE6D6}
+.tab{min-height:44px;padding:0 14px;border:0;background:transparent;color:#A39E92;font:500 14px 'Instrument Sans',sans-serif;cursor:pointer;transition:color 100ms ease-out}.tab:hover{color:#ECE6D6}
+.tab[aria-selected="true"]{color:#ECE6D6;box-shadow:inset 0 -2px 0 #FFB547}
+.pri{--c:8px;--e:transparent;min-height:48px;border:0;background-color:#FFB547;color:#07080C;font:600 15px 'Instrument Sans',sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:background-color 100ms ease-out,transform 80ms ease-out}
+.pri:hover{background-color:#FFC96E}.pri:active{transform:translateY(1px)}.pri kbd{background:transparent;border-color:#07080C66;color:#07080C}
+:focus-visible{outline:2px solid #FFB547;outline-offset:-4px}
+</style>
+</helmet>
+<div style="width: 1440px; height: 900px; position: relative; overflow: hidden; background: #07080C; color: #ECE6D6; font-family: 'Instrument Sans', system-ui, sans-serif">
+
+<div aria-hidden="true" style="position: absolute; left: 960px; top: 230px; width: 380px; height: 380px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #F1DDB2 0%, #CDAA6E 35%, #7C5C35 65%, #1E150C 92%); opacity: .4"></div>
+<div aria-hidden="true" style="position: absolute; left: 810px; top: 380px; width: 680px; height: 90px; border-radius: 50%; border: 10px solid #D8C39A40; transform: rotate(-12deg)"></div>
+
+<aside aria-labelledby="goto-h" class="plate ch" style="position: absolute; left: 16px; top: 16px; bottom: 16px; width: 400px; padding: 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: center">
+<h2 id="goto-h" style="margin: 0 0 0 4px; font-size: 20px; font-weight: 600">Go To</h2>
+<button type="button" aria-label="Close Go To" style="width: 44px; height: 44px; border: 0; background: transparent; color: #C9C3B4; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12" stroke="currentColor" stroke-width="1.6"></path></svg></button>
+</div>
+<label style="display: flex; flex-direction: column; gap: 6px">
+<span class="cap" style="margin-left: 4px">Search destinations</span>
+<span style="display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border: 1px solid #FFB547; background: #07080C">
+<input type="search" placeholder="Mars, Titan, Europa…" style="flex: 1; border: 0; background: transparent; color: #ECE6D6; font: 16px 'Instrument Sans', sans-serif; outline: none">
+<kbd>/</kbd></span>
+</label>
+
+<svg viewBox="0 0 372 24" width="100%" height="24" role="img" aria-label="Solar system map, Saturn selected">
+<line x1="4" y1="12" x2="368" y2="12" stroke="#2E3240" stroke-width="1.5"></line>
+<rect x="0" y="6" width="12" height="12" fill="#ECE6D6"></rect>
+<rect x="50" y="10" width="4" height="4" fill="#A39E92"></rect><rect x="75" y="9" width="6" height="6" fill="#A39E92"></rect>
+<rect x="101" y="8" width="8" height="8" fill="#FFB547"></rect><rect x="126" y="9" width="6" height="6" fill="#A39E92"></rect>
+<rect x="194" y="6" width="12" height="12" fill="#A39E92"></rect>
+<rect x="250" y="7" width="10" height="10" fill="#8FD3E8"></rect><rect x="244" y="1" width="22" height="22" fill="none" stroke="#8FD3E8" stroke-width="1.5"></rect>
+<rect x="304" y="8" width="8" height="8" fill="#A39E92"></rect><rect x="342" y="8" width="8" height="8" fill="#A39E92"></rect><rect x="364" y="10" width="4" height="4" fill="#A39E92"></rect>
+</svg>
+
+<div style="display: flex; flex-direction: column">
+<p class="cap" style="margin: 6px 12px 4px">Inner worlds</p>
+<a href="#" class="row"><span style="flex: 1">Mercury</span><span class="mono" style="font-size: 12px; color: #A39E92">0.71 AU</span></a>
+<a href="#" class="row"><span style="flex: 1">Venus</span><span class="mono" style="font-size: 12px; color: #A39E92">0.48 AU</span></a>
+<a href="#" class="row"><span style="flex: 1">Earth</span><span class="cap" style="color: #FFB547">You are here</span></a>
+<a href="#" class="row"><span style="flex: 1">Mars</span><span class="mono" style="font-size: 12px; color: #A39E92">1.62 AU</span></a>
+<p class="cap" style="margin: 12px 12px 4px">Outer worlds</p>
+<a href="#" class="row"><span style="flex: 1">Jupiter</span><span class="mono" style="font-size: 12px; color: #A39E92">4.9 AU</span></a>
+<a href="#" class="row" aria-current="true" style="background-color: #151821; box-shadow: inset 2px 0 0 #8FD3E8"><span style="flex: 1; font-weight: 600">Saturn</span><span class="mono" style="font-size: 12px; color: #8FD3E8">9.4 AU</span></a>
+<div style="display: flex; flex-wrap: wrap; gap: 4px; padding: 6px 12px 8px 24px">
+<a href="#" class="chip">Titan</a><a href="#" class="chip">Enceladus</a><a href="#" class="chip">Dione</a><a href="#" class="chip">+3 moons</a>
+</div>
+<a href="#" class="row"><span style="flex: 1">Uranus</span><span class="mono" style="font-size: 12px; color: #A39E92">19.2 AU</span></a>
+<a href="#" class="row"><span style="flex: 1">Neptune</span><span class="mono" style="font-size: 12px; color: #A39E92">29.9 AU</span></a>
+</div>
+<p style="margin: auto 0 0 4px; font-size: 13px; color: #A39E92; display: flex; gap: 6px; align-items: center"><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> set course</p>
+</aside>
+
+<article aria-labelledby="enc-h" class="plate ch" style="position: absolute; left: 432px; top: 16px; width: 440px; padding: 18px 20px; box-sizing: border-box; display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<p class="cap" style="margin: 0; color: #8FD3E8">Gas giant · 6th from the Sun</p>
+<h2 id="enc-h" style="margin: 0; font-size: 44px; font-weight: 600; letter-spacing: -0.02em; line-height: 1">Saturn</h2>
+</div>
+<div role="tablist" aria-label="Encyclopedia sections" style="display: flex; border-bottom: 1px solid #2E3240">
+<button type="button" role="tab" class="tab" aria-selected="true">Overview</button>
+<button type="button" role="tab" class="tab" aria-selected="false">All data</button>
+<button type="button" role="tab" class="tab" aria-selected="false">Fun facts</button>
+</div>
+<p style="margin: 0; font-size: 16px; line-height: 1.5; color: #C9C3B4">A gas giant of hydrogen and helium, wrapped in rings of ice and rock. Its density is low enough that it would float in a big enough ocean.</p>
+<dl style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: #2E3240; border: 1px solid #2E3240">
+<div style="background: #0E1018; padding: 10px 12px"><dt class="cap">Radius</dt><dd class="mono" style="margin: 2px 0 0; font-size: 18px">58,232 km</dd></div>
+<div style="background: #0E1018; padding: 10px 12px"><dt class="cap">Day</dt><dd class="mono" style="margin: 2px 0 0; font-size: 18px">10.7 h</dd></div>
+<div style="background: #0E1018; padding: 10px 12px"><dt class="cap">Year</dt><dd class="mono" style="margin: 2px 0 0; font-size: 18px">29.4 Earth yr</dd></div>
+<div style="background: #0E1018; padding: 10px 12px"><dt class="cap">Gravity</dt><dd class="mono" style="margin: 2px 0 0; font-size: 18px">10.4 m/s²</dd></div>
+</dl>
+<section aria-label="Did you know" style="border-top: 1px solid #2E3240; padding-top: 12px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; justify-content: space-between; align-items: center"><span class="cap" style="color: #FFB547">Did you know · 1 / 4</span><button type="button" class="tab" style="min-height: 32px; padding: 0 4px; color: #FFB547">Another fact</button></div>
+<p style="margin: 0; font-size: 15px; line-height: 1.5">The rings reach up to 282,000 km from the planet, yet are often only about 10 metres thick.</p>
+</section>
+<div style="display: flex; gap: 10px; align-items: center">
+<button type="button" class="pri ch" style="flex: 1">Fly to Saturn <kbd>Enter</kbd></button>
+<a href="#" style="min-height: 48px; padding: 0 12px; display: inline-flex; align-items: center; font-size: 14px">NASA facts</a>
+</div>
+</article>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

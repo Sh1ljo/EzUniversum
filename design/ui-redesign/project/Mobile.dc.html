@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flight on a phone</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#07080C}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.cap{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#A39E92}
+.stars{background-image:radial-gradient(1px 1px at 12% 18%,#fff9 50%,transparent 51%),radial-gradient(1px 1px at 63% 32%,#fff7 50%,transparent 51%),radial-gradient(1.5px 1.5px at 38% 8%,#fffb 50%,transparent 51%),radial-gradient(1px 1px at 82% 14%,#fff8 50%,transparent 51%);background-size:200px 200px}
+.ch{--c:10px;--e:#2E3240;clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c));background-image:linear-gradient(135deg,transparent calc(var(--c)*.66),var(--e) calc(var(--c)*.66) calc(var(--c)*.77),transparent 0),linear-gradient(315deg,transparent calc(var(--c)*.66),var(--e) calc(var(--c)*.66) calc(var(--c)*.77),transparent 0);background-size:var(--c) var(--c);background-position:0 0,100% 100%;background-repeat:no-repeat;background-origin:border-box}
+.plate{background-color:#0E1018F2;border:1px solid #2E3240}
+.btn{--c:8px;flex:1;min-height:52px;font:600 16px 'Instrument Sans',sans-serif;cursor:pointer;transition:background-color 100ms ease-out,transform 80ms ease-out}.btn:active{transform:translateY(1px)}
+.pri{--e:transparent;border:0;background-color:#FFB547;color:#07080C}
+.sec{--e:#4A4E5A;border:1px solid #4A4E5A;background-color:#0E1018F2;color:#ECE6D6}
+.tab{flex:1;min-height:52px;border:0;background:transparent;color:#A39E92;font:500 14px 'Instrument Sans',sans-serif;cursor:pointer;transition:color 100ms ease-out}
+.tab[aria-current="page"]{color:#ECE6D6;box-shadow:inset 0 2px 0 #FFB547}
+:focus-visible{outline:2px solid #FFB547;outline-offset:-4px}
+</style>
+</helmet>
+<div class="stars" style="width: 390px; height: 844px; position: relative; overflow: hidden; background-color: #07080C; color: #ECE6D6; font-family: 'Instrument Sans', system-ui, sans-serif">
+
+<div aria-hidden="true" style="position: absolute; left: -300px; top: 420px; width: 990px; height: 700px; border-radius: 50%; background: radial-gradient(ellipse at 50% 10%, #B9B4A8 0%, #7E7A70 30%, #46443E 60%, #1C1B18 85%)"></div>
+<div aria-hidden="true" style="position: absolute; left: 270px; top: 110px; width: 36px; height: 36px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #8FC0E8, #1E4A7A 75%)"></div>
+
+<header style="position: absolute; left: 10px; right: 10px; top: 10px; display: flex; gap: 6px">
+<p class="plate ch" style="margin: 0; flex: 1; min-height: 48px; padding: 0 14px; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; font-size: 15px"><span style="font-weight: 600">The Moon</span><span class="cap" style="color: #FFB547">Landed</span></p>
+<button type="button" aria-label="Switch view" class="plate ch" style="width: 48px; height: 48px; color: #C9C3B4; display: inline-flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M2 10s3-5 8-5 8 5 8 5-3 5-8 5-8-5-8-5z" fill="none" stroke="currentColor" stroke-width="1.5"></path><circle cx="10" cy="10" r="2.5" fill="currentColor"></circle></svg></button>
+</header>
+
+<p role="status" class="plate ch" style="--e: #FFB547; position: absolute; left: 50%; top: 200px; transform: translateX(-50%); margin: 0; padding: 8px 14px; border-color: #FFB547; font-size: 14px; white-space: nowrap">Touchdown · gravity 1.62 m/s²</p>
+
+<section aria-label="Telemetry" class="plate ch" style="position: absolute; left: 10px; right: 10px; bottom: 196px; padding: 10px 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px">
+<div style="display: flex; flex-direction: column; gap: 2px"><span class="cap">Altitude</span><span class="mono" style="font-size: 17px">0 m</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span class="cap">Speed</span><span class="mono" style="font-size: 17px">0 km/h</span></div>
+<div style="display: flex; flex-direction: column; gap: 2px"><span class="cap">Gravity</span><span class="mono" style="font-size: 17px">0.17 g</span></div>
+</section>
+
+<div style="position: absolute; left: 10px; right: 10px; bottom: 96px; display: flex; gap: 8px">
+<button type="button" class="btn pri ch">Step out</button>
+<button type="button" class="btn sec ch">Lift off</button>
+</div>
+
+<nav aria-label="Flight navigation" style="position: absolute; left: 0; right: 0; bottom: 0; padding: 0 4px 24px; background: #0E1018; border-top: 1px solid #2E3240; display: flex">
+<button type="button" class="tab" aria-current="page">Fly</button>
+<button type="button" class="tab">Go To</button>
+<button type="button" class="tab">Encyclopedia</button>
+<button type="button" class="tab">Expeditions</button>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

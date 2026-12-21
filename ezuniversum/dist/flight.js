@@ -1,0 +1,1052 @@
+import { worlds, worldOrder } from './world-catalog.js';
+import { gearClearance, shipModelKmPerUnit } from './ship.js';
+import { CubicBezierCurve3, Quaternion, Vector3 } from './vendor/three.module.min.js';
+import { surfaceHoldFraction } from './terrain-sampling.js';
+import { ASTRONOMICAL_UNIT, centuriesSinceJ2000, eclipticPole, eclipticToWorld, heliocentricPosition, LIGHT_YEAR, plutoCharonOrbit, satelliteOrbit } from './ephemeris.js';
+
+export const SPEED_OF_LIGHT = 299792.458 * 3600;
+export const MAX_CRUISE_SPEED = 1e12 * SPEED_OF_LIGHT;
+export const MAX_AUTO_CRUISE_SPEED = 250 * SPEED_OF_LIGHT;
+export const AUTO_THROTTLE_SECONDS = 1;
+export const MIN_AUTO_THROTTLE_SPEED = 2;
+export const AUTO_CRUISE_GAP_SECONDS = 1.5;
+export const MIN_AUTO_CRUISE_SPEED = 1000;
+const AUTO_CRUISE_MAX_RAMP = 1;
+const AUTO_CRUISE_RAMP_ACCELERATION = .6;
+const AUTO_CRUISE_BRAKE_RATE = 4;
+const AUTO_CRUISE_STEP = 1 / 30;
+export const HOME = new Vector3(0, 0, 19800);
+export const MAX_ARRIVAL_PHASE = 35 * Math.PI / 180;
+export const MIN_TRIP_DURATION = 1.4;
+export const MAX_TRIP_DURATION = 10;
+const MAX_TIMED_DISTANCE = 40 * ASTRONOMICAL_UNIT;
+const TIME_DISTANCE_SCALE = ASTRONOMICAL_UNIT / 100;
+const MAX_GUIDED_SWING_STEP = 1 / 30;
+export const MAX_GUIDED_TURN_RATE = 90 * Math.PI / 180;
+export const QUINTIC_PEAK_RATE = 1.875;
+const MIN_ALIGNMENT_SECONDS = .6;
+const MAX_SWING_RATE = 45 * Math.PI / 180;
+const MIN_SWING_SECONDS = 1.2;
+const SWING_RAMP = .3;
+export const MAX_ALIGNMENT_SECONDS = QUINTIC_PEAK_RATE * Math.PI / MAX_GUIDED_TURN_RATE;
+export const MAX_SWING_SECONDS = (Math.PI - MAX_ARRIVAL_PHASE) / ((1 - SWING_RAMP) * MAX_SWING_RATE);
+const MIN_APPROACH_RATIO = 2e-4;
+const MAX_APPROACH_ZOOM_RATE = 8;
+const LOG_APPROACH_PEAK = 140 / 64;
+const DETOUR_TURN_PEAK = 1.5;
+const MAX_MANEUVER_SHARE = .75;
+const CRUISE_LOOK_BACK_START = .5;
+export const RENDEZVOUS_TURN_START = .4;
+export const RENDEZVOUS_TURN_SPAN = .52;
+const MAX_DETOUR_STEP = 1 / 120;
+const SWING_DISTANCE = 100;
+const MAX_MANUAL_SPEED = MAX_CRUISE_SPEED / 3600;
+export const FLIGHT_GRAVITY_SCALE = 3;
+export const atmosphereScales = Object.fromEntries(worldOrder.filter(key => worlds[key].atmosphere)
+  .map(key => [key, worlds[key].atmosphere.scale]));
+const MAX_ATMOSPHERE_DRIFT = .04;
+const MAX_ASSISTED_LANDING_SPEED_KM_S = 20;
+const LANDING_LOOKAHEAD_SECONDS = .4;
+const MAX_LANDING_LOOKAHEAD_KM = .4;
+const MIN_POWERED_LANDING_DESCENT = Math.sin(20 * Math.PI / 180);
+const ALTITUDE_HOLD_KM = 5;
+const ALTITUDE_HOLD_RADIUS_FRACTION = .1;
+const ALTITUDE_HOLD_RATE = 3;
+const SURFACE_DRIFT_SETTLE_RATE = 3;
+const SKIM_HEIGHT_KM = .005;
+const LIFTOFF_HEIGHT_KM = .032;
+const LIFTOFF_SECONDS = .9;
+const LIFTOFF_THRUST_START = .45;
+
+const centuries = centuriesSinceJ2000(new Date());
+const earthOrbit = heliocentricPosition('earth', centuries);
+const toWorld = eclipticToWorld(earthOrbit.clone().negate(), new Vector3(-.75, .32, .62));
+const fromEarth = (heliocentric) => heliocentric.sub(earthOrbit).applyMatrix4(toWorld).multiplyScalar(ASTRONOMICAL_UNIT);
+const orbitPosition = (key) => fromEarth(heliocentricPosition(key, centuries));
+const pole = (rightAscension, declination) => eclipticPole(rightAscension, declination).applyMatrix4(toWorld);
+const plutoBarycenter = orbitPosition('pluto');
+const plutoOrbit = plutoCharonOrbit(centuries);
+const charonOffset = plutoOrbit.offset.applyMatrix4(toWorld);
+const plutoPole = plutoOrbit.normal.applyMatrix4(toWorld).normalize();
+const charonMassFraction = worlds.charon.gravitationalParameter / (worlds.pluto.gravitationalParameter + worlds.charon.gravitationalParameter);
+export const galacticNorth = pole(192.85948, 27.12825);
+export const galacticRotation = pole(318.00436, 48.32964);
+
+function hostedOrbit(definition, host, sun) {
+  const towardSun = sun.position.clone().sub(host.position).normalize();
+  const normal = new Vector3(0, 1, 0).projectOnPlane(towardSun).normalize();
+  const ahead = new Vector3().crossVectors(normal, towardSun);
+  const { distanceAU, longitudeDegrees, periodDays } = definition.orbit;
+  const turns = (longitudeDegrees / 360 + centuries * 36525 / periodDays) % 1;
+  const angle = turns * 2 * Math.PI;
+  const offset = towardSun.multiplyScalar(Math.cos(angle)).addScaledVector(ahead, Math.sin(angle))
+    .multiplyScalar(distanceAU * ASTRONOMICAL_UNIT);
+  return { offset, normal };
+}
+
+export const bodies = {};
+for (const key of worldOrder) {
+  const definition = worlds[key];
+  const body = { landable: true, clearance: gearClearance * shipModelKmPerUnit, albedo: .2, ...definition };
+  if (key === 'sun') body.position = fromEarth(new Vector3());
+  else if (key === 'earth') body.position = new Vector3();
+  else if (definition.sky) {
+    const { rightAscension, declination, distanceLy } = definition.sky;
+    body.position = pole(rightAscension, declination).multiplyScalar(distanceLy * LIGHT_YEAR).add(bodies.sun.position);
+  } else if (definition.host) {
+    const orbit = hostedOrbit(definition, bodies[definition.host], bodies.sun);
+    body.position = orbit.offset.add(bodies[definition.host].position);
+    body.pole = orbit.normal;
+  }
+  else if (key === 'moon') body.position = new Vector3(.375, .095, -.922).setLength(384400);
+  else if (key === 'pluto' || key === 'charon') {
+    const fraction = key === 'pluto' ? -charonMassFraction : 1 - charonMassFraction;
+    body.position = plutoBarycenter.clone().addScaledVector(charonOffset, fraction);
+    body.pole = plutoPole;
+  } else if (body.parent) {
+    const orbit = satelliteOrbit(key, centuries);
+    body.position = orbit.offset.applyMatrix4(toWorld).add(bodies[body.parent].position);
+    body.pole = orbit.normal.applyMatrix4(toWorld).normalize();
+  } else {
+    body.position = orbitPosition(key);
+    body.pole = pole(...definition.pole);
+    if (key === 'halley') {
+      const orbitStep = 1e-6;
+      body.orbitalDirection = heliocentricPosition(key, centuries + orbitStep)
+        .sub(heliocentricPosition(key, centuries - orbitStep))
+        .applyMatrix4(toWorld).normalize();
+    }
+  }
+  bodies[key] = body;
+}
+
+const celestialBodies = Object.values(bodies);
+export const orbitStartKeys = worldOrder.filter(key => worlds[key].orbit && worlds[key].orbitStart !== false);
+
+export function lightSource(body) {
+  if (body.host) return bodies[body.host];
+  return body === bodies.sun || body.sky ? null : bodies.sun;
+}
+
+const homePositions = new Map(celestialBodies.map(body => [body, body.position.clone()]));
+const systemAnchors = celestialBodies.filter(body => body === bodies.sun || body.sky);
+const homeOrigin = new Vector3();
+const frameOrigin = new Vector3();
+const frameShift = new Vector3();
+
+export function systemAt(position) {
+  let anchor = bodies.sun;
+  let nearest = Infinity;
+  for (const body of systemAnchors) {
+    const distanceSquared = position.distanceToSquared(body.position);
+    if (distanceSquared < nearest) {
+      nearest = distanceSquared;
+      anchor = body;
+    }
+  }
+  return anchor;
+}
+
+export function recenterOn(anchor) {
+  const origin = anchor === bodies.sun ? homeOrigin : homePositions.get(anchor);
+  if (origin.equals(frameOrigin)) return null;
+  frameShift.subVectors(origin, frameOrigin);
+  frameOrigin.copy(origin);
+  for (const body of celestialBodies) body.position.subVectors(homePositions.get(body), frameOrigin);
+  return frameShift;
+}
+
+export const inHomeSystem = () => frameOrigin.equals(homeOrigin);
+const stationRadial = bodies.sun.position.clone().normalize();
+const stationTangent = new Vector3(0, 1, 0).cross(stationRadial).normalize();
+export const stationOrbitNormal = new Vector3().crossVectors(stationTangent, stationRadial);
+export const stationDepartureOffset = stationRadial.clone().multiplyScalar(.065)
+  .addScaledVector(stationTangent, -.105).addScaledVector(stationOrbitNormal, .03);
+
+const atmospheres = Object.entries(atmosphereScales).map(([key, scale]) => {
+  const body = bodies[key];
+  return {
+    body,
+    outerRadiusSquared: (body.radius * scale) ** 2,
+    thickness: body.radius * (scale - 1),
+    polarCorrection: body.polarRadius ? (body.radius / body.polarRadius) ** 2 - 1 : 0,
+  };
+});
+const MAX_GRAVITY_STEP_FRACTION = .25;
+const SMALLEST_BODY_RADIUS = Math.min(...celestialBodies.map(body => body.radius));
+const toCenter = new Vector3();
+const perpendicular = new Vector3();
+const terrainRayStart = new Vector3();
+
+export function approachSpeedLimit(position, direction) {
+  let limit = Infinity;
+  for (const body of celestialBodies) {
+    toCenter.subVectors(body.position, position);
+    const along = toCenter.dot(direction);
+    if (along <= 0) continue;
+    const surfaceRadiusSquared = (body.radius + body.clearance) ** 2;
+    const missSquared = toCenter.lengthSq() - along * along;
+    if (missSquared >= surfaceRadiusSquared) continue;
+    const pathToSurface = Math.max(0, along - Math.sqrt(surfaceRadiusSquared - missSquared));
+    limit = Math.min(limit, pathToSurface / AUTO_THROTTLE_SECONDS);
+  }
+  return Math.max(MIN_AUTO_THROTTLE_SPEED, limit);
+}
+
+export function autoCruiseTarget(position) {
+  let gap = Infinity;
+  for (const body of celestialBodies) {
+    gap = Math.min(gap, position.distanceTo(body.position) - body.radius - body.clearance);
+  }
+  const speed = Math.max(0, gap) * 3600 / AUTO_CRUISE_GAP_SECONDS;
+  return Math.min(MAX_AUTO_CRUISE_SPEED, Math.max(MIN_AUTO_CRUISE_SPEED, speed));
+}
+
+export function stepAutoCruise(cruise, targetSpeed, seconds) {
+  const targetLog = Math.log(targetSpeed);
+  let speedLog = Math.log(cruise.speed);
+  while (seconds > 0) {
+    const step = Math.min(seconds, AUTO_CRUISE_STEP);
+    seconds -= step;
+    const remaining = targetLog - speedLog;
+    if (remaining <= 0) {
+      cruise.rampRate = 0;
+      speedLog = targetLog - remaining * Math.exp(-AUTO_CRUISE_BRAKE_RATE * step);
+      continue;
+    }
+    const easedRate = Math.min(AUTO_CRUISE_MAX_RAMP, Math.sqrt(2 * AUTO_CRUISE_RAMP_ACCELERATION * remaining));
+    cruise.rampRate = Math.min(easedRate, cruise.rampRate + AUTO_CRUISE_RAMP_ACCELERATION * step);
+    speedLog = Math.min(targetLog, speedLog + cruise.rampRate * step);
+  }
+  cruise.speed = Math.exp(speedLog);
+}
+
+export function gravityAt(position, acceleration) {
+  acceleration.set(0, 0, 0);
+  for (const body of celestialBodies) {
+    toCenter.subVectors(body.position, position);
+    const distance = Math.max(toCenter.length(), body.radius);
+    const potentialDistance = body.blackHole ? Math.max(distance - body.radius, .5 * body.radius) : distance;
+    acceleration.addScaledVector(toCenter, body.gravitationalParameter / (distance * potentialDistance ** 2));
+  }
+  return acceleration;
+}
+
+const nearestOffset = new Vector3();
+
+export function nearestBodyAt(position, terrains = null, contactBody = null, result = {}) {
+  let nearest = celestialBodies[0];
+  let surfaceDistanceKm = position.distanceTo(nearest.position) - nearest.radius;
+  for (let index = 1; index < celestialBodies.length; index++) {
+    const body = celestialBodies[index];
+    const distanceKm = position.distanceTo(body.position) - body.radius;
+    if (distanceKm < surfaceDistanceKm) {
+      nearest = body;
+      surfaceDistanceKm = distanceKm;
+    }
+  }
+  let altitudeKm = surfaceDistanceKm;
+  if (nearest === contactBody) altitudeKm = 0;
+  else if (nearest.landable) {
+    nearestOffset.subVectors(position, nearest.position);
+    altitudeKm -= nearest.clearance + (terrainFor(terrains, nearest)?.heightAt(nearestOffset) ?? 0);
+  }
+  result.body = nearest;
+  result.surfaceDistanceKm = surfaceDistanceKm;
+  result.altitudeKm = altitudeKm;
+  return result;
+}
+
+function smoothStep7(t) {
+  return t ** 4 * (35 + t * (-84 + t * (70 - 20 * t)));
+}
+
+function smoothRate7(t) {
+  return 140 * t ** 3 * (1 - t) ** 3;
+}
+
+function smoothStep5(t) {
+  return t ** 3 * (10 + t * (6 * t - 15));
+}
+
+function plateauFraction(t, ramp) {
+  const area = 1 - ramp;
+  if (t < ramp) return ramp * (t / ramp) ** 4 * (2.5 + (t / ramp) * (-3 + t / ramp)) / area;
+  if (t > 1 - ramp) return 1 - plateauFraction(1 - t, ramp);
+  return (ramp / 2 + t - ramp) / area;
+}
+
+function plateauRate(t, ramp) {
+  if (t < ramp) return smoothStep5(t / ramp) / (1 - ramp);
+  if (t > 1 - ramp) return smoothStep5((1 - t) / ramp) / (1 - ramp);
+  return 1 / (1 - ramp);
+}
+
+function approachTimeAt(distanceStep) {
+  let low = 0;
+  let high = 1;
+  for (let i = 0; i < 40; i++) {
+    const middle = (low + high) / 2;
+    if (smoothStep7(middle) < distanceStep) low = middle;
+    else high = middle;
+  }
+  return low;
+}
+
+function legRemaining(t, approachRatio) {
+  const s = smoothStep7(t);
+  if (approachRatio >= 1 - 1e-4) return 1 - s;
+  return (approachRatio ** s - approachRatio) / (1 - approachRatio);
+}
+
+function legFractionRate(t, approachRatio) {
+  const rate = smoothRate7(t);
+  if (approachRatio >= 1 - 1e-4) return rate;
+  const s = smoothStep7(t);
+  return (-Math.log(approachRatio) * (approachRatio ** s) / (1 - approachRatio)) * rate;
+}
+
+const CRUISE_ACCELERATION_FRACTION = .08;
+const CRUISE_DECELERATION_START = .85;
+const CRUISE_DISTANCE = CRUISE_ACCELERATION_FRACTION / 2
+  + (CRUISE_DECELERATION_START - CRUISE_ACCELERATION_FRACTION)
+  + (1 - CRUISE_DECELERATION_START) / 2;
+
+function cruiseRate(t) {
+  if (t < CRUISE_ACCELERATION_FRACTION) return smoothStep5(t / CRUISE_ACCELERATION_FRACTION) / CRUISE_DISTANCE;
+  if (t > CRUISE_DECELERATION_START) return (1 - smoothStep5((t - CRUISE_DECELERATION_START) / (1 - CRUISE_DECELERATION_START))) / CRUISE_DISTANCE;
+  return 1 / CRUISE_DISTANCE;
+}
+
+function cruiseFraction(t) {
+  const accelerationDistance = CRUISE_ACCELERATION_FRACTION / 2;
+  const cruiseDistance = CRUISE_DECELERATION_START - CRUISE_ACCELERATION_FRACTION;
+  let distance;
+  if (t < CRUISE_ACCELERATION_FRACTION) {
+    const u = t / CRUISE_ACCELERATION_FRACTION;
+    distance = CRUISE_ACCELERATION_FRACTION * u ** 4 * (2.5 + u * (-3 + u));
+  } else if (t < CRUISE_DECELERATION_START) distance = accelerationDistance + t - CRUISE_ACCELERATION_FRACTION;
+  else {
+    const span = 1 - CRUISE_DECELERATION_START;
+    const u = (t - CRUISE_DECELERATION_START) / span;
+    distance = accelerationDistance + cruiseDistance + span * (u - u ** 4 * (2.5 + u * (-3 + u)));
+  }
+  return distance / CRUISE_DISTANCE;
+}
+
+function terrainFor(terrains, body) {
+  if (terrains?.heightAt) return body === bodies.earth ? terrains : null;
+  return terrains?.get(body);
+}
+
+function liftoffThrust(progress) {
+  const ramp = Math.max(0, (progress - LIFTOFF_THRUST_START) / (1 - LIFTOFF_THRUST_START));
+  return smoothStep5(ramp);
+}
+
+export function createFlight(terrains = null) {
+  const position = new Vector3();
+  const driftVelocity = new Vector3();
+  const driveVelocity = new Vector3();
+  const acceleration = new Vector3();
+  const displacement = new Vector3();
+  const normal = new Vector3();
+  const acrossSurface = new Vector3();
+  const heading = new Vector3();
+  const swingAngularVelocity = new Vector3();
+  const courseTangent = new Vector3();
+  const curveAcceleration = new Vector3();
+  const partialTurn = new Quaternion();
+  const viewTurn = { active: false, base: new Vector3(), turn: new Quaternion(), progress: 0 };
+  const arcDirection = new Vector3();
+  const surfaceStart = new Vector3();
+  const surfaceTravel = new Vector3();
+  const assistedVelocity = new Vector3();
+  const throttledVelocity = new Vector3();
+  let contactBody = null;
+  let landingBody = null;
+  let liftoffBody = null;
+  let surfaceElapsed = 0;
+  let landingDuration = 0;
+  let departureArmed = false;
+  let viewingBody = null;
+  let destination = null;
+  let route = [];
+  let courseWarp = 0;
+  let courseDuration = 0;
+  let courseElapsed = 0;
+  let alignmentDuration = 0;
+  let rendezvous = null;
+  let heldRendezvous = null;
+  let rendezvousAlignment = 0;
+
+  function reset(start = 'earth', offset = null) {
+    cancelCourse();
+    contactBody = viewingBody = null;
+    landingBody = liftoffBody = null;
+    departureArmed = false;
+    heldRendezvous = null;
+    const body = bodies[start === 'iss' ? 'earth' : start];
+    if (start === 'earth') {
+      position.copy(HOME).add(body.position);
+      driftVelocity.set(1, 0, 0);
+    } else {
+      normal.subVectors((lightSource(body) ?? bodies.sun).position, body.position).normalize();
+      driftVelocity.set(0, 1, 0).cross(normal).normalize();
+      const radius = start === 'iss' ? body.radius + 400 : Math.max(body.radius * 3.1, (body.rings?.outer ?? body.accretionDisk?.outer ?? 0) * 2);
+      position.copy(body.position).addScaledVector(normal, radius);
+    }
+    const radius = position.distanceTo(body.position);
+    driftVelocity.multiplyScalar(Math.sqrt(FLIGHT_GRAVITY_SCALE * body.gravitationalParameter / radius));
+    if (offset) position.add(offset);
+    driveVelocity.set(0, 0, 0);
+  }
+
+  function holdAt(point, body) {
+    cancelCourse();
+    contactBody = landingBody = liftoffBody = null;
+    departureArmed = false;
+    heldRendezvous = null;
+    position.copy(point);
+    driftVelocity.set(0, 0, 0);
+    driveVelocity.set(0, 0, 0);
+    viewingBody = body;
+  }
+
+  function matchMotion(nextPosition, velocity) {
+    position.copy(nextPosition);
+    driftVelocity.copy(velocity);
+    driveVelocity.set(0, 0, 0);
+  }
+
+  function releaseViewingHold() {
+    viewingBody = null;
+    heldRendezvous = null;
+  }
+
+  function move(direction, distance, seconds = 0, thrusting = false) {
+    const speed = seconds > 0 ? distance / seconds : Infinity;
+    const assist = speed <= MAX_ASSISTED_LANDING_SPEED_KM_S;
+    const lookahead = assist ? Math.max(distance, Math.min(MAX_LANDING_LOOKAHEAD_KM, speed * LANDING_LOOKAHEAD_SECONDS)) : distance;
+    const contact = firstContact(position, direction, lookahead, null, false, terrains);
+    const landing = contact && (!thrusting || descentSine(direction, contact.body) >= MIN_POWERED_LANDING_DESCENT);
+    if (assist && landing && contact.body.landable && contact.distance > 0) {
+      landingBody = contact.body;
+      surfaceStart.copy(position);
+      surfaceTravel.copy(position).addScaledVector(direction, contact.distance);
+      placeAtSurface(surfaceTravel, landingBody);
+      surfaceTravel.sub(surfaceStart);
+      surfaceElapsed = 0;
+      landingDuration = 2 * contact.distance / speed;
+      advanceLanding(seconds, thrusting);
+      return;
+    }
+    if (!contact || contact.distance > distance || (!landing && contact.body.landable)) {
+      position.addScaledVector(direction, distance);
+      if (thrusting) {
+        const body = nearestSurface();
+        if (body) liftAboveSurface(body);
+      }
+      return;
+    }
+    position.addScaledVector(direction, contact.distance);
+    settle(contact.body, thrusting);
+  }
+
+  function descentSine(direction, body) {
+    normal.subVectors(position, body.position).normalize();
+    return -direction.dot(normal);
+  }
+
+  function surfaceGap(body) {
+    normal.subVectors(position, body.position);
+    const elevation = terrainFor(terrains, body)?.heightAt(normal) ?? 0;
+    return normal.length() - body.radius - body.clearance - elevation;
+  }
+
+  function liftAboveSurface(body) {
+    const gap = surfaceGap(body);
+    if (gap < SKIM_HEIGHT_KM) position.addScaledVector(normal.normalize(), SKIM_HEIGHT_KM - gap);
+  }
+
+  function nearestSurface() {
+    let nearest = null;
+    let nearestGap = ALTITUDE_HOLD_KM;
+    for (const body of celestialBodies) {
+      const highest = body.radius + (terrainFor(terrains, body)?.maximumHeight ?? 0);
+      if (!body.landable || position.distanceTo(body.position) - highest > nearestGap) continue;
+      const gap = surfaceGap(body);
+      if (gap < nearestGap && gap < body.radius * ALTITUDE_HOLD_RADIUS_FRACTION) {
+        nearest = body;
+        nearestGap = gap;
+      }
+    }
+    return nearest;
+  }
+
+  function altitudeHoldBody(requestedVelocity) {
+    const body = nearestSurface();
+    if (!body) return null;
+    const speed = requestedVelocity.length();
+    return descentSine(requestedVelocity, body) < MIN_POWERED_LANDING_DESCENT * speed ? body : null;
+  }
+
+  function applyGravity(seconds, holdBody) {
+    gravityAt(position, acceleration);
+    if (holdBody) {
+      normal.subVectors(position, holdBody.position).normalize();
+      const pull = acceleration.dot(normal);
+      if (pull < 0) acceleration.addScaledVector(normal, -pull);
+      const radialSpeed = driftVelocity.dot(normal);
+      if (radialSpeed < 0) driftVelocity.addScaledVector(normal, radialSpeed * Math.expm1(-ALTITUDE_HOLD_RATE * seconds));
+    }
+    driftVelocity.addScaledVector(acceleration, FLIGHT_GRAVITY_SCALE * seconds);
+  }
+
+  function settleSurfaceDrift(seconds) {
+    for (const body of celestialBodies) {
+      if (!body.landable) continue;
+      const holdAltitude = body.radius * surfaceHoldFraction;
+      const highest = body.radius + (terrainFor(terrains, body)?.maximumHeight ?? 0);
+      if (position.distanceTo(body.position) - highest > holdAltitude) continue;
+      const gap = surfaceGap(body);
+      if (gap >= holdAltitude) continue;
+      normal.normalize();
+      acrossSurface.copy(driftVelocity).addScaledVector(normal, -driftVelocity.dot(normal));
+      const strength = 1 - Math.max(0, gap) / holdAltitude;
+      driftVelocity.addScaledVector(acrossSurface, Math.expm1(-SURFACE_DRIFT_SETTLE_RATE * strength * seconds));
+      return;
+    }
+  }
+
+  function placeAtSurface(point, body) {
+    normal.subVectors(point, body.position);
+    const elevation = terrainFor(terrains, body)?.heightAt(normal) ?? 0;
+    normal.setLength(body.radius + body.clearance + elevation + .000001);
+    point.copy(body.position).add(normal);
+  }
+
+  function settle(body, thrusting) {
+    placeAtSurface(position, body);
+    contactBody = body;
+    departureArmed = !thrusting;
+    driveVelocity.set(0, 0, 0);
+    driftVelocity.set(0, 0, 0);
+    cancelCourse();
+  }
+
+  function advanceLanding(seconds, thrusting) {
+    surfaceElapsed = Math.min(landingDuration, surfaceElapsed + seconds);
+    const progress = surfaceElapsed / landingDuration;
+    const fraction = progress * (2 + progress ** 2 * (progress - 2));
+    position.copy(surfaceStart).addScaledVector(surfaceTravel, fraction);
+    driveVelocity.copy(surfaceTravel).multiplyScalar(2 * (1 - progress) ** 2 * (1 + 2 * progress) / landingDuration);
+    driftVelocity.set(0, 0, 0);
+    if (surfaceElapsed === landingDuration) {
+      settle(landingBody, thrusting);
+      landingBody = null;
+    }
+  }
+
+  function beginLiftoff() {
+    liftoffBody = contactBody;
+    contactBody = null;
+    surfaceTravel.subVectors(position, liftoffBody.position).setLength(LIFTOFF_HEIGHT_KM);
+    surfaceElapsed = 0;
+  }
+
+  function releaseThrust() {
+    if (contactBody) departureArmed = true;
+  }
+
+  function advanceLiftoff(requestedVelocity, seconds, responseRate, thrusting) {
+    const step = Math.min(seconds, LIFTOFF_SECONDS - surfaceElapsed);
+    const previous = surfaceElapsed / LIFTOFF_SECONDS;
+    surfaceElapsed += step;
+    const progress = surfaceElapsed / LIFTOFF_SECONDS;
+    assistedVelocity.copy(requestedVelocity).multiplyScalar(liftoffThrust((previous + progress) / 2));
+    integrateDrive(assistedVelocity, step, responseRate, thrusting);
+    const rise = progress ** 3 * (2 - progress) - previous ** 3 * (2 - previous);
+    displacement.addScaledVector(surfaceTravel, rise);
+    driftVelocity.copy(surfaceTravel).multiplyScalar(2 * progress ** 2 * (3 - 2 * progress) / LIFTOFF_SECONDS);
+    const distance = displacement.length();
+    if (distance > 0) {
+      displacement.divideScalar(distance);
+      const contact = firstContact(position, displacement, distance, null, false, terrains);
+      position.addScaledVector(displacement, contact ? contact.distance : distance);
+      if (contact) {
+        settle(contact.body, thrusting);
+        liftoffBody = null;
+        return 0;
+      }
+    }
+    if (surfaceElapsed >= LIFTOFF_SECONDS) liftoffBody = null;
+    return seconds - step;
+  }
+
+  function cancelCourse() {
+    destination = null;
+    viewTurn.active = false;
+    route = [];
+    courseWarp = 0;
+    courseDuration = courseElapsed = alignmentDuration = 0;
+    rendezvous = null;
+    rendezvousAlignment = 0;
+    swingAngularVelocity.set(0, 0, 0);
+    driveVelocity.clampLength(0, MAX_MANUAL_SPEED);
+  }
+
+  function planLeg(start, targetBody, viewingRadius, approachScale = viewingRadius) {
+    const inward = targetBody.position.clone().sub(start).normalize();
+    if (!inward.lengthSq()) inward.set(0, 0, 1);
+    const startDistance = start.distanceTo(targetBody.position);
+    const travel = startDistance - viewingRadius;
+    const end = start.clone().addScaledVector(inward, travel);
+    if (travel < 0) inward.negate();
+    const obstacle = firstContact(start, inward, Math.abs(travel), targetBody, false, terrains);
+    if (obstacle) {
+      const body = obstacle.body;
+      const orbitRadius = 1.35 * (body.radius + body.clearance);
+      normal.subVectors(start, body.position);
+      const radius = normal.length();
+      normal.normalize();
+      if (radius >= orbitRadius - .001) {
+        const tangent = targetBody.position.clone().sub(body.position);
+        const angle = Math.min(Math.PI / 3, tangent.angleTo(normal));
+        tangent.addScaledVector(normal, -tangent.dot(normal));
+        if (tangent.lengthSq() < 1e-10) {
+          tangent.set(Math.abs(normal.y) < .9 ? 0 : 1, Math.abs(normal.y) < .9 ? 1 : 0, 0);
+          tangent.addScaledVector(normal, -tangent.dot(normal));
+        }
+        normal.multiplyScalar(Math.cos(angle)).addScaledVector(tangent.normalize(), Math.sin(angle));
+      }
+      end.copy(body.position).addScaledVector(normal, orbitRadius);
+    }
+    const length = end.distanceTo(start);
+    const approachRatio = !obstacle && approachScale < startDistance
+      ? approachScale > 0 ? approachScale / startDistance : MIN_APPROACH_RATIO : 1;
+    return { start, end, length, elapsed: 0, final: !obstacle, obstacle: obstacle?.body, approachRatio };
+  }
+
+  function curveClearsBodies(curve) {
+    const previous = curve.v0.clone();
+    const point = new Vector3();
+    const direction = new Vector3();
+    for (let i = 1; i <= 64; i++) {
+      curve.getPoint(i / 64, point);
+      direction.subVectors(point, previous);
+      const length = direction.length();
+      if (length && firstContact(previous, direction.divideScalar(length), length, null, false, terrains)) return false;
+      previous.copy(point);
+    }
+    return true;
+  }
+
+  function shapeDetours(legs) {
+    const directions = legs.map(leg => {
+      const end = leg.turn ? leg.from.clone().multiplyScalar(leg.endRadius).add(leg.center) : leg.end.clone();
+      return end.sub(leg.start).normalize();
+    });
+    const junctions = legs.slice(0, -1).map((leg, index) => {
+      const next = legs[index + 1];
+      const tangent = directions[index + 1].clone();
+      if (!next.final) tangent.add(directions[index]).normalize();
+      const speed = .55 * Math.min(leg.length / leg.duration, next.length / next.duration);
+      return tangent.multiplyScalar(speed);
+    });
+
+    for (let attempt = 0; attempt < 8; attempt++) {
+      let clear = true;
+      for (let i = 0; i < junctions.length; i++) {
+        const leg = legs[i];
+        const initial = junctions[i - 1];
+        const outgoing = junctions[i];
+        const firstControl = initial
+          ? leg.start.clone().addScaledVector(initial, leg.duration / 3)
+          : leg.start.clone().lerp(leg.end, .3);
+        const lastControl = leg.end.clone().addScaledVector(outgoing, -leg.duration / 3);
+        leg.curve = new CubicBezierCurve3(leg.start, firstControl, lastControl, leg.end);
+        if (curveClearsBodies(leg.curve)) continue;
+        if (initial) initial.multiplyScalar(.5);
+        outgoing.multiplyScalar(.5);
+        clear = false;
+      }
+      if (clear) {
+        const final = legs.at(-1);
+        final.entryRate = final.length > 0 ? junctions.at(-1).length() * final.duration / final.length : 0;
+        return;
+      }
+    }
+    throw new Error('Could not smooth the detour around ' + legs[0].obstacle.name);
+  }
+
+  function addSunlitSwing(leg, body) {
+    const star = lightSource(body);
+    if (!star) return;
+    const endRadius = leg.end.distanceTo(body.position);
+    const from = leg.start.clone().sub(body.position).normalize();
+    const sunward = star.position.clone().sub(body.position).normalize();
+    const axis = new Vector3().crossVectors(from, sunward);
+    const phase = Math.atan2(axis.length(), from.dot(sunward));
+    if (phase <= MAX_ARRIVAL_PHASE) return;
+    if (axis.lengthSq() < 1e-20) {
+      if (Math.abs(from.y) < .9) axis.set(0, 1, 0).cross(from);
+      else axis.set(1, 0, 0).cross(from);
+    }
+    leg.axis = axis.normalize();
+    leg.angle = phase - MAX_ARRIVAL_PHASE;
+    leg.turn = new Quaternion().setFromAxisAngle(leg.axis, leg.angle);
+    leg.from = from;
+    leg.center = body.position;
+    leg.startRadius = leg.start.distanceTo(body.position);
+    leg.endRadius = endRadius;
+    leg.end = from.clone().applyQuaternion(leg.turn).multiplyScalar(endRadius).add(body.position);
+    let swingRadius = SWING_DISTANCE * endRadius;
+    for (const neighbor of celestialBodies) {
+      if (neighbor === body || bodies[neighbor.parent] === body) continue;
+      const gap = neighbor.position.distanceTo(body.position) - neighbor.radius - neighbor.clearance;
+      swingRadius = Math.min(swingRadius, gap / 2);
+    }
+    const swingDistanceStep = leg.approachRatio < 1 ? Math.log(swingRadius / leg.startRadius) / Math.log(leg.approachRatio) : 0;
+    leg.swingStartFraction = approachTimeAt(Math.max(0, swingDistanceStep));
+  }
+
+  function startCourse(body, viewingRadius = body.radius * 2.8, alignmentAngle = 0, movingApproach = null, sitePosition = null, departure = null, minimumTravel = 0) {
+    const legs = [];
+    const target = sitePosition ? { position: sitePosition } : movingApproach ?? body;
+    let start = position.clone();
+    let weight = 0;
+    let routeLength = 0;
+    for (let i = 0; i < 32; i++) {
+      const leg = planLeg(start, target, viewingRadius, Math.max(viewingRadius, body.radius ?? 0));
+      leg.startsTrip = i === 0;
+      leg.duration = Math.max(1, Math.cbrt(leg.length));
+      weight += leg.duration;
+      routeLength += leg.length;
+      legs.push(leg);
+      if (leg.final) break;
+      start = leg.end;
+    }
+    const finalLeg = legs.at(-1);
+    if (!finalLeg.final) throw new Error('Could not find a clear route to ' + body.name);
+    if (movingApproach) finalLeg.approachStart = movingApproach.position.clone();
+    else if (!sitePosition) addSunlitSwing(finalLeg, body);
+    const distanceFraction = Math.min(1, Math.log1p(routeLength / TIME_DISTANCE_SCALE)
+      / Math.log1p(MAX_TIMED_DISTANCE / TIME_DISTANCE_SCALE));
+    if (departure) {
+      finalLeg.cruise = true;
+      finalLeg.direction = finalLeg.end.clone().sub(finalLeg.start).normalize();
+    }
+    let approachDuration = Math.max(minimumTravel,
+      departure?.duration ?? MIN_TRIP_DURATION + (MAX_TRIP_DURATION - MIN_TRIP_DURATION) * distanceFraction);
+    alignmentDuration = alignmentAngle < .05 ? 0
+      : Math.max(MIN_ALIGNMENT_SECONDS, QUINTIC_PEAK_RATE * Math.min(alignmentAngle, Math.PI) / MAX_GUIDED_TURN_RATE);
+    courseElapsed = 0;
+    let maneuverTime = 0;
+    if (legs.length > 1) {
+      let detourTurn = 0;
+      for (let i = 1; i < legs.length; i++) {
+        detourTurn += normal.subVectors(legs[i - 1].end, legs[i - 1].start)
+          .angleTo(courseTangent.subVectors(legs[i].end, legs[i].start));
+      }
+      const turningTime = DETOUR_TURN_PEAK * detourTurn / MAX_GUIDED_TURN_RATE;
+      approachDuration = Math.max(approachDuration, turningTime / MAX_MANEUVER_SHARE);
+      maneuverTime = Math.max(turningTime, Math.min(2.2, approachDuration * .55)) / (legs.length - 1);
+    }
+    for (const leg of legs) {
+      leg.duration = leg.duration * (approachDuration - maneuverTime * (legs.length - 1)) / weight;
+      if (!leg.final) leg.duration += maneuverTime;
+    }
+    if (!finalLeg.cruise && finalLeg.approachRatio < 1) {
+      finalLeg.duration = Math.max(finalLeg.duration, LOG_APPROACH_PEAK * -Math.log(finalLeg.approachRatio) / MAX_APPROACH_ZOOM_RATE);
+    }
+    if (legs.length > 1) shapeDetours(legs);
+    for (const leg of legs) {
+      let peakRate = 0;
+      for (let i = 1; i < 64; i++) {
+        peakRate = Math.max(peakRate, leg.cruise ? cruiseRate(i / 64) : legFractionRate(i / 64, leg.approachRatio));
+      }
+      leg.peakSpeed = leg.length * peakRate / leg.duration;
+    }
+    if (finalLeg.turn) {
+      finalLeg.approachDuration = finalLeg.duration;
+      finalLeg.swingFrom = finalLeg.swingStartFraction * finalLeg.duration;
+      const swingSpan = Math.max(MIN_SWING_SECONDS, finalLeg.angle / ((1 - SWING_RAMP) * MAX_SWING_RATE));
+      finalLeg.duration = Math.max(finalLeg.duration, finalLeg.swingFrom + swingSpan);
+    }
+    courseDuration = alignmentDuration + legs.reduce((total, leg) => total + leg.duration, 0);
+    route = legs;
+    destination = body;
+    viewTurn.active = false;
+    rendezvous = movingApproach;
+    heldRendezvous = null;
+    rendezvousAlignment = 0;
+    contactBody = viewingBody = null;
+    landingBody = liftoffBody = null;
+    departureArmed = false;
+    courseWarp = 0;
+    swingAngularVelocity.set(0, 0, 0);
+    driveVelocity.set(0, 0, 0);
+    driftVelocity.set(0, 0, 0);
+    if (legs[0].curve) heading.subVectors(legs[0].curve.v1, position).normalize();
+    else heading.subVectors(target.position, position).normalize();
+  }
+
+  function followDetour(leg, t, approachDuration) {
+    const entryRate = leg.startsTrip ? 0 : 1;
+    const u = smoothStep7(t) + entryRate * t * (1 - t) ** 6 - (1 - t) * t ** 6;
+    const rate = smoothRate7(t) + entryRate * (1 - t) ** 5 * (1 - 7 * t) + t ** 5 * (7 * t - 6);
+    const { v0, v1, v2, v3 } = leg.curve;
+    const remaining = 1 - u;
+    leg.curve.getPoint(u, displacement).sub(position);
+    courseTangent.copy(v1).sub(v0).multiplyScalar(3 * remaining ** 2)
+      .addScaledVector(normal.copy(v2).sub(v1), 6 * remaining * u)
+      .addScaledVector(normal.copy(v3).sub(v2), 3 * u ** 2);
+    curveAcceleration.copy(v2).addScaledVector(v1, -2).add(v0).multiplyScalar(6 * remaining)
+      .addScaledVector(normal.copy(v3).addScaledVector(v2, -2).add(v1), 6 * u);
+    const progressRate = rate / approachDuration;
+    driveVelocity.copy(courseTangent).multiplyScalar(progressRate);
+    swingAngularVelocity.crossVectors(courseTangent, curveAcceleration)
+      .multiplyScalar(progressRate / Math.max(1e-12, courseTangent.lengthSq()));
+    heading.copy(courseTangent).normalize();
+    if (route[1]?.final) {
+      const towardTarget = smoothStep5(t);
+      normal.subVectors(rendezvous?.position ?? destination.position, position).normalize();
+      heading.multiplyScalar(1 - towardTarget).addScaledVector(normal, towardTarget).normalize();
+    }
+  }
+
+  function advanceCourse(seconds) {
+    const remainingAlignment = Math.max(0, alignmentDuration - courseElapsed);
+    courseElapsed = Math.min(courseDuration, courseElapsed + seconds);
+    seconds -= remainingAlignment;
+    while (seconds > 0 && route.length) {
+      const leg = route[0];
+      const step = Math.min(seconds, leg.duration - leg.elapsed,
+        leg.curve ? MAX_DETOUR_STEP : leg.turn ? MAX_GUIDED_SWING_STEP : Infinity);
+      leg.elapsed += step;
+      seconds -= step;
+      viewTurn.active = false;
+      if (leg.duration - leg.elapsed < 1e-9) leg.elapsed = leg.duration;
+      const approachDuration = leg.approachDuration ?? leg.duration;
+      const t = Math.min(1, leg.elapsed / approachDuration);
+      const entryRate = leg.entryRate ?? 0;
+      const remaining = leg.cruise ? 1 - cruiseFraction(t)
+        : legRemaining(t, leg.approachRatio) - entryRate * t * (1 - t) ** 6;
+      const fraction = 1 - remaining;
+      const fractionRate = leg.cruise ? cruiseRate(t)
+        : legFractionRate(t, leg.approachRatio) + entryRate * (1 - t) ** 5 * (1 - 7 * t);
+      if (leg.curve) {
+        followDetour(leg, t, approachDuration);
+      } else if (leg.turn) {
+        const swingSpan = leg.duration - leg.swingFrom;
+        const swing = Math.max(0, leg.elapsed - leg.swingFrom) / swingSpan;
+        const angularSpeed = leg.angle * plateauRate(swing, SWING_RAMP) / swingSpan;
+        const radius = leg.endRadius + (leg.startRadius - leg.endRadius) * remaining;
+        viewTurn.progress = plateauFraction(swing, SWING_RAMP);
+        viewTurn.base.copy(leg.from).negate();
+        viewTurn.turn.copy(leg.turn);
+        viewTurn.active = true;
+        partialTurn.identity().slerp(leg.turn, viewTurn.progress);
+        arcDirection.copy(leg.from).applyQuaternion(partialTurn);
+        displacement.copy(arcDirection).multiplyScalar(radius).add(leg.center).sub(position);
+        swingAngularVelocity.copy(leg.axis).multiplyScalar(angularSpeed);
+        driveVelocity.crossVectors(leg.axis, arcDirection).multiplyScalar(radius * angularSpeed)
+          .addScaledVector(arcDirection, (leg.endRadius - leg.startRadius) * fractionRate / approachDuration);
+      } else {
+        displacement.subVectors(leg.start, leg.end).multiplyScalar(remaining).add(leg.end).sub(position);
+        driveVelocity.subVectors(leg.end, leg.start).multiplyScalar(fractionRate / approachDuration);
+        if (rendezvous) {
+          normal.subVectors(rendezvous.position, leg.approachStart);
+          displacement.addScaledVector(normal, fraction);
+          driveVelocity.addScaledVector(normal, fractionRate / approachDuration);
+          rendezvousAlignment = smoothStep5(Math.max(0, Math.min(1, (t - RENDEZVOUS_TURN_START) / RENDEZVOUS_TURN_SPAN)));
+        }
+      }
+      if (!leg.curve && !leg.turn) swingAngularVelocity.set(0, 0, 0);
+      const speed = driveVelocity.length();
+      const relativeSpeed = leg.peakSpeed > 0 ? Math.min(1, speed / leg.peakSpeed) : 0;
+      const envelope = 64 * t ** 3 * (1 - t) ** 3;
+      const distanceScale = Math.min(1.2, Math.max(0, Math.log10(1 + leg.peakSpeed / 3000) / 4));
+      courseWarp = (.5 * relativeSpeed ** .35 + .5 * envelope) * distanceScale;
+      const distance = displacement.length();
+      if (distance > 0) move(displacement.divideScalar(distance), distance);
+      if (!destination) return;
+      if (!leg.curve) {
+        if (leg.cruise) {
+          normal.subVectors(destination.position, position).normalize();
+          viewTurn.progress = smoothStep5(Math.max(0, Math.min(1, (t - CRUISE_LOOK_BACK_START) / (1 - CRUISE_LOOK_BACK_START))));
+          viewTurn.base.copy(leg.direction);
+          viewTurn.turn.setFromUnitVectors(leg.direction, normal);
+          viewTurn.active = true;
+          heading.copy(leg.direction).applyQuaternion(partialTurn.identity().slerp(viewTurn.turn, viewTurn.progress));
+        } else {
+          heading.subVectors(rendezvous?.position ?? destination.position, position);
+          if (heading.lengthSq() > 1e-12) heading.normalize();
+          else heading.copy(courseTangent);
+        }
+      }
+      if (leg.elapsed === leg.duration) {
+        route.shift();
+        if (leg.final) {
+          viewingBody = destination;
+          heldRendezvous = rendezvous;
+          if (heldRendezvous) matchMotion(heldRendezvous.position, heldRendezvous.velocity);
+          driveVelocity.set(0, 0, 0);
+          cancelCourse();
+        }
+      }
+    }
+  }
+
+  function advance(requestedVelocity, seconds) {
+    if (seconds <= 0) return;
+    if (destination) {
+      advanceCourse(seconds);
+      return;
+    }
+    const requestedSpeedSquared = requestedVelocity.lengthSq();
+    const thrusting = requestedSpeedSquared > 0;
+    if (landingBody) {
+      advanceLanding(seconds, thrusting);
+      return;
+    }
+    if (viewingBody) {
+      if (!thrusting) {
+        if (heldRendezvous) matchMotion(heldRendezvous.position, heldRendezvous.velocity);
+        return;
+      }
+      releaseViewingHold();
+    }
+    if (contactBody) {
+      if (!thrusting) releaseThrust();
+      if (!thrusting || !departureArmed) return;
+      beginLiftoff();
+    }
+    const responseRate = thrusting ? 4.8 : 7.5;
+    if (liftoffBody) seconds = advanceLiftoff(requestedVelocity, seconds, responseRate, thrusting);
+    const requestedSpeed = Math.sqrt(requestedSpeedSquared);
+    while (seconds > 0) {
+      throttledVelocity.copy(requestedVelocity);
+      if (thrusting) {
+        throttledVelocity.divideScalar(requestedSpeed);
+        throttledVelocity.multiplyScalar(Math.min(requestedSpeed, approachSpeedLimit(position, throttledVelocity)));
+      }
+      const speedBound = Math.min(MAX_MANUAL_SPEED,
+        Math.sqrt(Math.max(throttledVelocity.lengthSq(), driveVelocity.lengthSq())) + driftVelocity.length());
+      let step = seconds;
+      if (speedBound * seconds > SMALLEST_BODY_RADIUS * MAX_GRAVITY_STEP_FRACTION) {
+        let closestDistanceSquared = Infinity;
+        for (const body of celestialBodies) {
+          closestDistanceSquared = Math.min(closestDistanceSquared, position.distanceToSquared(body.position));
+        }
+        const reach = Math.max(SMALLEST_BODY_RADIUS, Math.sqrt(closestDistanceSquared)) * MAX_GRAVITY_STEP_FRACTION;
+        const speedNow = Math.min(MAX_MANUAL_SPEED, driveVelocity.length() + driftVelocity.length());
+        const speedGain = Math.min(MAX_MANUAL_SPEED, throttledVelocity.distanceTo(driveVelocity)) * responseRate;
+        step = Math.min(seconds, 2 * reach / (speedNow + Math.sqrt(speedNow * speedNow + 2 * speedGain * reach)));
+      }
+      advanceManual(throttledVelocity, step, responseRate, thrusting);
+      if (contactBody || landingBody) return;
+      seconds -= step;
+    }
+  }
+
+  function applyAtmosphereDrift() {
+    for (const { body, outerRadiusSquared, thickness, polarCorrection } of atmospheres) {
+      normal.subVectors(body.position, position);
+      const distanceSquared = normal.lengthSq();
+      if (distanceSquared >= outerRadiusSquared || distanceSquared === 0) continue;
+      const shellDistanceSquared = polarCorrection
+        ? distanceSquared + normal.dot(body.pole) ** 2 * polarCorrection
+        : distanceSquared;
+      if (shellDistanceSquared >= outerRadiusSquared) continue;
+
+      const depth = (Math.sqrt(outerRadiusSquared) - Math.sqrt(shellDistanceSquared)) / thickness;
+      const inwardDistance = displacement.length() * MAX_ATMOSPHERE_DRIFT * Math.min(1, depth);
+      displacement.addScaledVector(normal, inwardDistance / Math.sqrt(distanceSquared));
+      break;
+    }
+  }
+
+  function integrateDrive(requestedVelocity, seconds, responseRate, thrusting) {
+    const velocityBlend = -Math.expm1(-responseRate * seconds);
+    displacement.copy(driveVelocity).sub(requestedVelocity).multiplyScalar(velocityBlend / responseRate)
+      .addScaledVector(requestedVelocity, seconds);
+    if (thrusting) applyAtmosphereDrift();
+    driveVelocity.lerp(requestedVelocity, velocityBlend);
+  }
+
+  function advanceManual(requestedVelocity, seconds, responseRate, thrusting) {
+    integrateDrive(requestedVelocity, seconds, responseRate, thrusting);
+    const holdBody = thrusting ? altitudeHoldBody(requestedVelocity) : null;
+    applyGravity(seconds / 2, holdBody);
+    settleSurfaceDrift(seconds);
+    displacement.addScaledVector(driftVelocity, seconds);
+    const distance = displacement.length();
+    if (distance > 0) {
+      displacement.divideScalar(distance);
+      const travel = Math.min(distance, MAX_MANUAL_SPEED * seconds);
+      move(displacement, travel, seconds, thrusting);
+      if (contactBody || landingBody) return;
+    }
+    applyGravity(seconds / 2, holdBody);
+  }
+
+  reset();
+  return {
+    position, advance, reset, holdAt, matchMotion, releaseViewingHold, startCourse, cancelCourse, releaseThrust, heading, driveVelocity, driftVelocity, swingAngularVelocity,
+    get destination() { return destination; },
+    get viewingBody() { return viewingBody; },
+    get contactBody() { return contactBody; },
+    get landingBody() { return landingBody; },
+    get liftoffBody() { return liftoffBody; },
+    get surfaceProgress() {
+      if (landingBody) return surfaceElapsed / landingDuration;
+      return liftoffBody ? surfaceElapsed / LIFTOFF_SECONDS : 0;
+    },
+    get liftoffThrust() { return liftoffBody ? liftoffThrust(surfaceElapsed / LIFTOFF_SECONDS) : 0; },
+    get courseWarp() { return courseWarp; },
+    get viewTurn() { return viewTurn.active ? viewTurn : null; },
+    get courseDuration() { return courseDuration; },
+    get courseProgress() { return destination ? courseElapsed / courseDuration : Number(!!viewingBody); },
+    get alignmentProgress() { return alignmentDuration ? Math.min(1, courseElapsed / alignmentDuration) : 1; },
+    get avoidingBody() { return route[0]?.obstacle; },
+    get rendezvousAlignment() { return rendezvousAlignment; },
+  };
+}
+
+export function firstContact(position, direction, maxDistance, ignore = null, visual = false, terrains = null) {
+  let contact = null;
+  for (const body of celestialBodies) {
+    if (body === ignore) continue;
+    const radius = body.radius + (visual ? 0 : body.clearance);
+    const terrain = terrainFor(terrains, body);
+    toCenter.subVectors(body.position, position);
+    const alongRay = toCenter.dot(direction);
+    if (alongRay <= 0 && !terrain) continue;
+
+    perpendicular.copy(toCenter).addScaledVector(direction, -alongRay);
+    const missSquared = perpendicular.lengthSq();
+    const outerRadius = radius + (terrain?.maximumHeight ?? 0);
+    const depthSquared = outerRadius ** 2 - missSquared;
+    if (depthSquared < 0) continue;
+
+    const halfChord = Math.sqrt(depthSquared);
+    let entry = Math.max(0, alongRay - halfChord);
+    if (terrain) {
+      let end = Math.min(maxDistance, alongRay + halfChord, contact?.distance ?? Infinity);
+      const innerDepthSquared = (radius + terrain.minimumHeight) ** 2 - missSquared;
+      if (innerDepthSquared >= 0) {
+        const innerEntry = alongRay - Math.sqrt(innerDepthSquared);
+        if (innerEntry >= entry) end = Math.min(end, innerEntry);
+      }
+      if (entry > end) continue;
+      terrainRayStart.copy(toCenter).negate();
+      entry = terrain.contactDistance(terrainRayStart, direction, radius, entry, end);
+    }
+    if (entry <= maxDistance && (!contact || entry < contact.distance)) {
+      contact = { body, distance: entry };
+    }
+  }
+  return contact;
+}

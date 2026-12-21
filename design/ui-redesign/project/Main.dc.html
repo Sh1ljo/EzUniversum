@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orrery UI system</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#07080C}
+a{color:#FFB547;transition:color 100ms ease-out}a:hover{color:#FFD08A}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.cap{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#A39E92}
+kbd{font-family:'JetBrains Mono',monospace;font-size:12px;min-width:22px;height:22px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #4A4E5A;color:#ECE6D6;background:#151821;box-sizing:border-box}
+.ch{--c:10px;--e:#2E3240;clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c));background-image:linear-gradient(135deg,transparent calc(var(--c)*.66),var(--e) calc(var(--c)*.66) calc(var(--c)*.77),transparent 0),linear-gradient(315deg,transparent calc(var(--c)*.66),var(--e) calc(var(--c)*.66) calc(var(--c)*.77),transparent 0);background-size:var(--c) var(--c);background-position:0 0,100% 100%;background-repeat:no-repeat;background-origin:border-box}
+.btn{min-height:44px;padding:0 18px;border:0;font:600 14px 'Instrument Sans',sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:background-color 100ms ease-out,color 100ms ease-out,transform 80ms ease-out}
+.btn:active{transform:translateY(1px)}
+.pri{--c:8px;--e:transparent;background-color:#FFB547;color:#07080C}.pri:hover{background-color:#FFC96E}
+.pri kbd{background:transparent;border-color:#07080C66;color:#07080C}
+.sec{--c:8px;--e:#4A4E5A;background-color:#0E1018;color:#ECE6D6;border:1px solid #4A4E5A}.sec:hover{background-color:#1A1D27}
+.tab{min-height:44px;padding:0 16px;border:0;background:transparent;color:#A39E92;font:500 14px 'Instrument Sans',sans-serif;cursor:pointer;transition:color 100ms ease-out,box-shadow 100ms ease-out}.tab:hover{color:#ECE6D6}
+.tab[aria-pressed="true"]{color:#ECE6D6;box-shadow:inset 0 -2px 0 #FFB547}
+:focus-visible{outline:2px solid #FFB547;outline-offset:-4px}
+</style>
+</helmet>
+<div style="width: 1440px; height: 2240px; box-sizing: border-box; padding: 72px 80px; background: #07080C; color: #ECE6D6; font-family: 'Instrument Sans', system-ui, sans-serif; display: flex; flex-direction: column; gap: 56px; overflow: hidden">
+
+<header style="display: flex; flex-direction: column; gap: 14px; max-width: 820px">
+<p class="cap" style="margin: 0; color: {{accent}}">EzUniversum · interface direction</p>
+<h1 style="margin: 0; font-size: 64px; line-height: 1; font-weight: 600; letter-spacing: -0.02em">Orrery</h1>
+<p style="margin: 0; font-size: 19px; line-height: 1.5; color: #C9C3B4">A purpose-built flight HUD, not a website laid over space. Cut corners, 1px rules and instrument readouts carry the structure. Orbits become progress bars, speed sits on an arc, and the solar system itself is the menu.</p>
+</header>
+
+<section style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px">
+<div style="border-top: 1px solid #FFB547; padding-top: 14px; display: flex; flex-direction: column; gap: 6px">
+<p class="cap" style="margin: 0">01 · Shape</p>
+<h3 style="margin: 0; font-size: 18px; font-weight: 600">Cut, never rounded</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #A39E92">Plates and buttons use a chamfered <span class="mono">clip-path</span> on two opposite corners and a crisp 1px edge. Radius is 0 everywhere. No drop shadows, no glows.</p>
+</div>
+<div style="border-top: 1px solid #2E3240; padding-top: 14px; display: flex; flex-direction: column; gap: 6px">
+<p class="cap" style="margin: 0">02 · Purpose</p>
+<h3 style="margin: 0; font-size: 18px; font-weight: 600">Every mark reports something</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #A39E92">Each element shows state, telemetry or a control. No decorative icons, badges or wrapper cards. Icons only on icon-only buttons.</p>
+</div>
+<div style="border-top: 1px solid #2E3240; padding-top: 14px; display: flex; flex-direction: column; gap: 6px">
+<p class="cap" style="margin: 0">03 · Contrast</p>
+<h3 style="margin: 0; font-size: 18px; font-weight: 600">Readable over any world</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #A39E92">Text sits on solid ink plates at 95% opacity, never on the raw scene. Tight 10–14px padding keeps plates small.</p>
+</div>
+<div style="border-top: 1px solid #2E3240; padding-top: 14px; display: flex; flex-direction: column; gap: 6px">
+<p class="cap" style="margin: 0">04 · Motion</p>
+<h3 style="margin: 0; font-size: 18px; font-weight: 600">Snap, don't float</h3>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #A39E92">State changes run 80–120ms ease-out. Panels appear instantly. Pressing shifts a button 1px down.</p>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 18px">
+<h2 style="margin: 0; font-size: 26px; font-weight: 600">Colour</h2>
+<div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 14px">
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 88px; background: #07080C; border: 1px solid #2E3240"></div><p style="margin: 0; font-size: 15px; font-weight: 600">Ink</p><p class="mono" style="margin: 0; font-size: 12px; color: #A39E92">#07080C · ground</p></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 88px; background: #0E1018; border: 1px solid #2E3240"></div><p style="margin: 0; font-size: 15px; font-weight: 600">Plate</p><p class="mono" style="margin: 0; font-size: 12px; color: #A39E92">#0E1018 at 95% · edge #2E3240</p></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 88px; background: #ECE6D6"></div><p style="margin: 0; font-size: 15px; font-weight: 600">Starlight</p><p class="mono" style="margin: 0; font-size: 12px; color: #A39E92">#ECE6D6 · text 16.1:1</p></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 88px; background: #A39E92"></div><p style="margin: 0; font-size: 15px; font-weight: 600">Dust</p><p class="mono" style="margin: 0; font-size: 12px; color: #A39E92">#A39E92 · labels 7.2:1</p></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 88px; background: {{accent}}"></div><p style="margin: 0; font-size: 15px; font-weight: 600">Signal amber</p><p class="mono" style="margin: 0; font-size: 12px; color: #A39E92">#FFB547 · act, you, now</p></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><div style="height: 88px; background: #8FD3E8"></div><p style="margin: 0; font-size: 15px; font-weight: 600">Ice</p><p class="mono" style="margin: 0; font-size: 12px; color: #A39E92">#8FD3E8 · destinations</p></div>
+</div>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #A39E92; max-width: 900px">Amber marks what the player does: the main button, the ship, the active mode, expedition markers. Ice marks where things are: targets, docking ports, destinations. The two differ in lightness as well as hue. Warnings use #FF7A5C with a word, never colour alone. No gradients in the interface.</p>
+</section>
+
+<section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 26px; font-weight: 600">Type</h2>
+<div style="display: flex; flex-direction: column; gap: 4px"><p class="cap" style="margin: 0">Display · Instrument Sans 600</p><p style="margin: 0; font-size: 44px; font-weight: 600; letter-spacing: -0.02em">Saturn</p></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><p class="cap" style="margin: 0">Body · Instrument Sans 400 · 15–17px</p><p style="margin: 0; font-size: 17px; line-height: 1.5">A gas giant with rings of ice and rock that reach far beyond its clouds.</p></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><p class="cap" style="margin: 0">Readout · JetBrains Mono 500 · tabular figures</p><p class="mono" style="margin: 0; font-size: 32px; font-weight: 500">1,204.6 <span style="font-size: 16px; color: #A39E92">km/s</span></p></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><p class="cap" style="margin: 0">Label · JetBrains Mono 11px caps</p><p class="cap" style="margin: 0; color: #ECE6D6">Altitude above terrain</p></div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 26px; font-weight: 600">Controls</h2>
+<div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center">
+<button type="button" class="btn pri ch" style="background-color: {{accent}}">Fly to Saturn <kbd>T</kbd></button>
+<button type="button" class="btn sec ch">Encyclopedia <kbd>I</kbd></button>
+<button type="button" class="btn" style="background: transparent; color: #FFB547; text-decoration: underline; text-underline-offset: 4px; padding: 0 8px">Skip sequence</button>
+</div>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #A39E92">44px tall, 8px chamfer. One amber button per screen at most. A button with a shortcut shows its key inside, so players learn keys by clicking.</p>
+<div class="ch" style="display: flex; gap: 2px; padding: 0 6px; background-color: #0E1018F2; border: 1px solid #2E3240; align-self: flex-start">
+<button type="button" class="tab" aria-pressed="true">Go To</button>
+<button type="button" class="tab">Encyclopedia</button>
+<button type="button" class="tab">Expeditions</button>
+</div>
+<div style="display: flex; gap: 18px; align-items: center; flex-wrap: wrap; font-size: 14px; color: #C9C3B4">
+<span style="display: inline-flex; gap: 6px; align-items: center"><kbd>W</kbd><kbd>S</kbd> Thrust</span>
+<span style="display: inline-flex; gap: 6px; align-items: center"><kbd>F</kbd> Undock</span>
+<span style="display: inline-flex; gap: 6px; align-items: center"><kbd>?</kbd> All controls</span>
+</div>
+</div>
+</section>
+
+<section style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 22px; font-weight: 600">Plate</h2>
+<div class="ch" style="height: 120px; background-color: #0E1018F2; border: 1px solid #2E3240; padding: 12px 14px; box-sizing: border-box; display: flex; flex-direction: column; gap: 4px"><span class="cap">Altitude</span><span class="mono" style="font-size: 22px">2,480 <span style="font-size: 12px; color: #A39E92">km</span></span></div>
+<p class="mono" style="margin: 0; font-size: 12px; line-height: 1.6; color: #A39E92">clip-path chamfer 10px, top-left + bottom-right · 1px edge, diagonal drawn as a 1px gradient line · padding 12/14</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 22px; font-weight: 600">States</h2>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+<div class="ch" style="--c: 8px; --e: transparent; min-height: 44px; background-color: #FFB547; color: #07080C; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">Rest</div>
+<div class="ch" style="--c: 8px; --e: transparent; min-height: 44px; background-color: #FFC96E; color: #07080C; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600">Hover</div>
+<div class="ch" style="--c: 8px; --e: transparent; min-height: 44px; background-color: #E09A30; color: #07080C; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; transform: translateY(1px)">Pressed</div>
+<div class="ch" style="--c: 8px; --e: transparent; min-height: 44px; background-color: #FFB547; color: #07080C; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; outline: 2px solid #07080C; outline-offset: -5px">Focus</div>
+</div>
+<p class="mono" style="margin: 0; font-size: 12px; line-height: 1.6; color: #A39E92">Focus ring is inset (offset −4px): clip-path cuts off any outline drawn outside the shape.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 22px; font-weight: 600">Motion</h2>
+<dl style="margin: 0; display: flex; flex-direction: column; gap: 1px; background: #2E3240; border: 1px solid #2E3240">
+<div style="background: #0E1018; padding: 9px 12px; display: flex; justify-content: space-between"><dt style="font-size: 14px">Hover, colour</dt><dd class="mono" style="margin: 0; font-size: 12px; color: #C9C3B4">100ms ease-out</dd></div>
+<div style="background: #0E1018; padding: 9px 12px; display: flex; justify-content: space-between"><dt style="font-size: 14px">Press</dt><dd class="mono" style="margin: 0; font-size: 12px; color: #C9C3B4">80ms ease-out</dd></div>
+<div style="background: #0E1018; padding: 9px 12px; display: flex; justify-content: space-between"><dt style="font-size: 14px">Panel open / close</dt><dd class="mono" style="margin: 0; font-size: 12px; color: #C9C3B4">120ms opacity</dd></div>
+<div style="background: #0E1018; padding: 9px 12px; display: flex; justify-content: space-between"><dt style="font-size: 14px">Status toast</dt><dd class="mono" style="margin: 0; font-size: 12px; color: #C9C3B4">in 100ms · hold 3s</dd></div>
+</dl>
+</div>
+</section>
+
+<section style="display: flex; flex-direction: column; gap: 16px">
+<h2 style="margin: 0; font-size: 26px; font-weight: 600">Signature: the course line</h2>
+<p style="margin: 0; font-size: 15px; line-height: 1.5; color: #A39E92; max-width: 900px">Replaces the plain progress bar. The Sun and planets sit on one line at log-scaled distance. The amber ship moves along it during guided travel, and the ice ring marks the destination before you press anything.</p>
+<div class="ch" style="background-color: #0E1018F2; border: 1px solid #2E3240; padding: 16px 22px; display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><span class="cap" style="color: #ECE6D6">Earth orbit → Saturn</span><span class="mono" style="font-size: 13px; color: #8FD3E8">1.27 billion km · 62%</span></div>
+<svg viewBox="0 0 1200 40" width="100%" height="40" role="img" aria-label="Journey 62 percent complete, from Earth to Saturn">
+<line x1="12" y1="20" x2="1188" y2="20" stroke="#2E3240" stroke-width="2"></line>
+<line x1="300" y1="20" x2="770" y2="20" stroke="#FFB547" stroke-width="2"></line>
+<rect x="5" y="13" width="14" height="14" fill="#ECE6D6"></rect>
+<rect x="187" y="17" width="6" height="6" fill="#A39E92"></rect><rect x="241" y="16" width="8" height="8" fill="#A39E92"></rect><rect x="296" y="16" width="8" height="8" fill="#ECE6D6"></rect><rect x="381" y="17" width="7" height="7" fill="#A39E92"></rect><rect x="693" y="13" width="14" height="14" fill="#A39E92"></rect>
+<rect x="993" y="13" width="14" height="14" fill="#8FD3E8"></rect><rect x="986" y="6" width="28" height="28" fill="none" stroke="#8FD3E8" stroke-width="1.5"></rect>
+<rect x="1105" y="15" width="10" height="10" fill="#A39E92"></rect><rect x="1175" y="15" width="10" height="10" fill="#A39E92"></rect>
+<path d="M770 12 L784 20 L770 28 Z" fill="#FFB547"></path>
+</svg>
+<div class="mono" style="display: flex; justify-content: space-between; font-size: 12px; color: #A39E92"><span>Sun</span><span>Earth</span><span>Jupiter</span><span style="color: #8FD3E8">Saturn</span><span>Neptune</span></div>
+</div>
+</section>
+
+<section style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 22px; font-weight: 600">Performance budget</h2>
+<ul style="margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.7; color: #C9C3B4">
+<li>No <span class="mono">backdrop-filter</span> and no <span class="mono">box-shadow</span>: solid plates only.</li>
+<li><span class="mono">clip-path</span> polygons are static, so they rasterise once. Never animate them.</li>
+<li>Animate only <span class="mono">transform</span>, <span class="mono">opacity</span> and colour, 80–120ms.</li>
+<li>HUD numbers: write <span class="mono">textContent</span> at 10 Hz, only when the string changes.</li>
+<li>Each HUD region gets <span class="mono">contain: layout paint</span>.</li>
+</ul>
+</div>
+<div style="display: flex; flex-direction: column; gap: 10px">
+<h2 style="margin: 0; font-size: 22px; font-weight: 600">Accessibility rules</h2>
+<ul style="margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.7; color: #C9C3B4">
+<li>All text 4.5:1 on its plate; labels never below 11px.</li>
+<li>Targets 44px minimum; 48px on touch layouts.</li>
+<li>Focus: 2px amber ring drawn inside the chamfer.</li>
+<li><span class="mono">prefers-reduced-motion</span>: no warp streaks, no press shift, no fades.</li>
+<li>Docked, landed, arrived: one polite live region, announced once each.</li>
+</ul>
+</div>
+</section>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#FFB547","options":["#FFB547","#FF8A5C","#C6F06A"]},"$preview":{"width":1440,"height":2240}}'>
+class Component extends DCLogic {
+renderVals() {
+return { accent: this.props.accent ?? '#FFB547' };
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,497 @@
+import * as THREE from './vendor/three.module.min.js';
+import { LIGHT_YEAR } from './ephemeris.js';
+
+export const GALAXY_RADIUS_LY = 60000;
+export const SUN_GALACTIC_RADIUS_LY = 26670;
+const GALAXY_HALF_THICKNESS_LY = 3500;
+const ARM_PITCH = THREE.MathUtils.degToRad(12);
+const BAR_ANGLE = THREE.MathUtils.degToRad(27);
+const SKY_FADE_START_LY = 1000;
+const SKY_FADE_END_LY = 8000;
+const GALAXY_FADE_START_LY = 500;
+const GALAXY_FADE_END_LY = 7000;
+const VOLUME_STEPS = 40;
+const VOLUME_RESOLUTION_SCALE = .4;
+const ARM_LIGHT_RANGE = 8;
+const DUST_DEPTH_RANGE = 1.3;
+const NOISE_SIZE = 64;
+const NUCLEAR_CLUSTER_CORE_LY = 13;
+
+const galaxyNoise = `
+  float hash(vec2 p) {
+    p = fract(p * vec2(123.34, 456.21));
+    p += dot(p, p + 45.32);
+    return fract(p.x * p.y);
+  }
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+               mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+  }
+  float fbm(vec2 p) {
+    float sum = 0.0;
+    float amplitude = 0.5;
+    for (int i = 0; i < 6; i++) {
+      sum += amplitude * noise(p);
+      p = p * 2.03 + 17.1;
+      amplitude *= 0.5;
+    }
+    return sum;
+  }
+`;
+
+const bakeFragment = `
+  uniform float sense;
+  varying vec2 vUv;
+  ${galaxyNoise}
+  const float RADIUS = ${GALAXY_RADIUS_LY.toFixed(1)};
+  const float SUN_RADIUS = ${SUN_GALACTIC_RADIUS_LY.toFixed(1)};
+  const float WINDING = ${(1 / Math.tan(ARM_PITCH)).toFixed(6)};
+  void main() {
+    vec2 p = (vUv * 2.0 - 1.0) * RADIUS;
+    float r = length(p);
+    float phi = atan(sense * p.y, p.x);
+    float bulge = exp(-r / 2300.0);
+    float disk = exp(-r / 11500.0) * (1.0 - smoothstep(42000.0, 58000.0, r));
+    float sunWind = log(SUN_RADIUS / 1000.0) * WINDING;
+    float wind = phi + log(max(r, 600.0) / 1000.0) * WINDING - sunWind;
+    wind += 0.55 * (fbm(p / 7000.0) - 0.5);
+    float armMask = smoothstep(9000.0, 16000.0, r);
+    float major = pow(0.5 + 0.5 * cos(2.0 * wind + 3.14159), 3.0);
+    float minor = pow(0.5 + 0.5 * cos(4.0 * wind + 3.14159), 5.0);
+    float arms = (major + 0.55 * minor) * armMask;
+    float clouds = smoothstep(0.32, 0.82, fbm(p / 2100.0 + 3.7));
+    float knots = pow(noise(p / 420.0), 9.0) * 14.0 * arms * clouds;
+    float lane = pow(0.5 + 0.5 * cos(2.0 * wind + 3.14159 - 0.45), 9.0) * armMask;
+    float dust = clamp(lane * smoothstep(0.3, 0.7, fbm(p / 1500.0 + 11.0)) * 1.4
+      + 0.35 * smoothstep(0.55, 0.8, fbm(p / 900.0 + 5.0)) * disk * 6.0 * (1.0 - bulge), 0.0, 0.85);
+    vec3 youngStars = vec3(0.66, 0.78, 1.0) * disk * arms * (0.4 + 1.6 * clouds) * 1.5;
+    vec3 nebulae = vec3(1.0, 0.42, 0.62) * knots * disk * 6.0;
+    vec3 light = youngStars + nebulae;
+    float dustDepth = -log(1.0 - 0.85 * dust) * (0.25 + 0.75 * smoothstep(1500.0, 5000.0, r));
+    gl_FragColor = vec4(sqrt(clamp(light / ${ARM_LIGHT_RANGE.toFixed(1)}, 0.0, 1.0)), dustDepth / ${DUST_DEPTH_RANGE.toFixed(2)});
+  }
+`;
+
+const volumeVertex = `
+  varying vec3 rayDirection;
+  varying vec3 rayOrigin;
+  void main() {
+    vec3 viewRay = vec3((position.x + projectionMatrix[2][0]) / projectionMatrix[0][0], (position.y + projectionMatrix[2][1]) / projectionMatrix[1][1], -1.0);
+    mat3 toFrame = transpose(mat3(modelMatrix));
+    rayDirection = toFrame * (transpose(mat3(viewMatrix)) * viewRay);
+    rayOrigin = toFrame * cameraPosition;
+    gl_Position = vec4(position.xy, 0.0, 1.0);
+  }
+`;
+
+const volumeFragment = `
+  uniform sampler2D map;
+  uniform sampler3D clumps;
+  uniform float fade;
+  uniform float exposure;
+  uniform vec2 barAxis;
+  uniform float pixelSpread;
+  uniform float mapTexels;
+  varying vec3 rayDirection;
+  varying vec3 rayOrigin;
+
+  const float RADIUS = ${GALAXY_RADIUS_LY.toFixed(1)};
+  const float HALF_THICKNESS = ${GALAXY_HALF_THICKNESS_LY.toFixed(1)};
+  const float CLUSTER_CORE = ${NUCLEAR_CLUSTER_CORE_LY.toFixed(1)};
+  const int STEPS = ${VOLUME_STEPS};
+
+  float profile(float height, float scale) {
+    float q = height / scale;
+    float u = 1.0 / (1.0 + q * q);
+    return u * u / (1.5708 * scale);
+  }
+
+  bool galaxyBounds(vec3 origin, vec3 direction, out float entry, out float exit) {
+    entry = 0.0;
+    exit = 1e9;
+    if (abs(direction.y) > 1e-9) {
+      float low = (-HALF_THICKNESS - origin.y) / direction.y;
+      float high = (HALF_THICKNESS - origin.y) / direction.y;
+      entry = max(entry, min(low, high));
+      exit = min(exit, max(low, high));
+    } else if (abs(origin.y) > HALF_THICKNESS) {
+      return false;
+    }
+    float a = dot(direction.xz, direction.xz);
+    float b = dot(origin.xz, direction.xz);
+    float c = dot(origin.xz, origin.xz) - RADIUS * RADIUS;
+    if (a > 1e-12) {
+      float discriminant = b * b - a * c;
+      if (discriminant < 0.0) return false;
+      float root = sqrt(discriminant);
+      entry = max(entry, (-b - root) / a);
+      exit = min(exit, (-b + root) / a);
+    } else if (c > 0.0) {
+      return false;
+    }
+    return exit > entry;
+  }
+
+  float clumpNoise(vec3 p, float period, float offset, float footprint) {
+    return textureLod(clumps, p / period + offset, log2(max(footprint * ${NOISE_SIZE.toFixed(1)} / period, 1.0))).r;
+  }
+
+  void sampleGalaxy(vec3 p, float stepLength, float footprint, out vec3 emission, out float extinction) {
+    float radius = length(p.xz);
+    float height = p.y;
+    vec4 disk = textureLod(map, p.xz * (0.5 / RADIUS) + 0.5, log2(max(footprint * mapTexels * (0.5 / RADIUS), 1.0)));
+    float clump = 0.35 + 1.3 * clumpNoise(p, 2400.0, 0.0, footprint);
+    if (stepLength < 700.0) {
+      float fine = clumpNoise(p, 310.0, 0.37, footprint);
+      clump *= mix(1.0, 0.3 + 1.4 * fine, 1.0 - smoothstep(150.0, 700.0, stepLength));
+    }
+    float dustClump = clamp(clump * 1.2 - 0.25, 0.0, 3.0);
+    float outerFade = 1.0 - smoothstep(42000.0, 58000.0, radius);
+    emission = vec3(1.0, 0.9, 0.78) * (0.35 * exp(-radius / 11500.0) * outerFade * profile(height, 1000.0))
+      + disk.rgb * disk.rgb * (${ARM_LIGHT_RANGE.toFixed(1)} * profile(height, 350.0) * clump);
+    extinction = disk.a * ${DUST_DEPTH_RANGE.toFixed(2)} * profile(height, 300.0) * dustClump;
+    if (radius > 16000.0 || abs(height) > 6000.0) return;
+
+    vec3 oldStars = vec3(1.0, 0.8, 0.55);
+    vec3 bar = vec3(dot(p.xz, barAxis) / 12500.0, dot(p.xz, vec2(-barAxis.y, barAxis.x)) / 3200.0, height / 1800.0);
+    float bulgeDistance = length(vec3(p.x, height / 0.6, p.z));
+    emission += oldStars * (1.1 / 3190.0 * exp(-dot(bar, bar)) + 2.4 / 2760.0 * exp(-bulgeDistance / 2300.0));
+    if (radius > 3000.0 || abs(height) > 1500.0) return;
+
+    if (stepLength < 50.0) {
+      float tiny = clumpNoise(p, 23.0, 0.71, footprint);
+      clump *= mix(1.0, 0.4 + 1.2 * tiny, 1.0 - smoothstep(12.0, 50.0, stepLength));
+    }
+    float cluster = 1.0 / (1.0 + dot(p, p) / (CLUSTER_CORE * CLUSTER_CORE));
+    float ringOffset = (radius - 330.0) / 130.0;
+    float molecularRing = exp(-ringOffset * ringOffset) * profile(height, 60.0);
+    emission += vec3(1.0, 0.84, 0.62) * (1.5 * exp(-radius / 500.0) * profile(height, 150.0))
+      + vec3(1.0, 0.88, 0.74) * (0.17 * cluster * cluster * sqrt(cluster))
+      + vec3(1.0, 0.42, 0.6) * (0.5 * molecularRing * clump);
+    extinction += 3.0 * molecularRing * dustClump;
+  }
+
+  void main() {
+    vec3 direction = normalize(rayDirection);
+    float entry;
+    float exit;
+    if (fade <= 0.0 || !galaxyBounds(rayOrigin, direction, entry, exit) || exit <= 0.0) {
+      gl_FragColor = vec4(0.0);
+      return;
+    }
+    bool inside = entry <= 0.0;
+    float nearest = inside ? 0.5 : entry;
+    float stepRatio = pow(exit / nearest, 1.0 / float(STEPS));
+    float uniformStep = (exit - entry) / float(STEPS);
+    float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    vec3 light = vec3(0.0);
+    float transmittance = 1.0;
+    float start = inside ? 0.0 : entry;
+    float end = nearest;
+    for (int i = 0; i < STEPS; i++) {
+      end = inside ? end * stepRatio : start + uniformStep;
+      float stepLength = end - start;
+      vec3 emission;
+      float extinction;
+      float distance = start + jitter * stepLength;
+      sampleGalaxy(rayOrigin + direction * distance, stepLength, max(distance * pixelSpread, 0.25 * stepLength), emission, extinction);
+      float opticalDepth = extinction * stepLength;
+      float absorbed = 1.0 - exp(-opticalDepth);
+      light += transmittance * emission * (opticalDepth > 1e-4 ? absorbed / extinction : stepLength);
+      transmittance *= 1.0 - absorbed;
+      start = end;
+      if (transmittance < 0.01) break;
+    }
+    vec3 exposed = 1.7 * exposure * light;
+    float luminance = dot(exposed, vec3(0.3, 0.55, 0.15));
+    vec3 color = min(exposed * ((1.0 - exp(-luminance)) / max(luminance, 1e-6)), 1.0);
+    color = mix(color, vec3(dot(color, vec3(0.3, 0.55, 0.15))), 0.25 * smoothstep(1.0, 4.0, luminance));
+    gl_FragColor = vec4(color, 1.0 - transmittance) * fade;
+  }
+`;
+
+const compositeFragment = `
+  uniform sampler2D volume;
+  uniform vec2 resolution;
+  void main() {
+    gl_FragColor = texture2D(volume, gl_FragCoord.xy / resolution);
+  }
+`;
+
+const starVertex = `
+  uniform float fade;
+  uniform float pixelRatio;
+  attribute float size;
+  attribute vec3 tint;
+  varying vec3 light;
+  void main() {
+    vec4 view = modelViewMatrix * vec4(position, 1.0);
+    float distance = length(view.xyz);
+    float near = smoothstep(0.02, 0.4, distance);
+    light = tint * fade * near;
+    gl_Position = projectionMatrix * view;
+    gl_PointSize = clamp(size * 70000.0 / distance, 0.8, 3.5) * pixelRatio;
+  }
+`;
+
+const starFragment = `
+  varying vec3 light;
+  void main() {
+    vec2 p = gl_PointCoord * 2.0 - 1.0;
+    float spot = exp(-4.0 * dot(p, p));
+    gl_FragColor = vec4(light * spot, 1.0);
+  }
+`;
+
+function gaussian(random) {
+  return Math.sqrt(-2 * Math.log(Math.max(1e-9, random()))) * Math.cos(2 * Math.PI * random());
+}
+
+function createNoiseVolume(size) {
+  let seed = 4127;
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const total = new Float32Array(size ** 3);
+  let amplitude = 1;
+  for (const cells of [4, 8, 16, 32]) {
+    const lattice = new Float32Array(cells ** 3);
+    for (let i = 0; i < lattice.length; i++) lattice[i] = random();
+    const at = (x, y, z) => lattice[(x % cells) + cells * ((y % cells) + cells * (z % cells))];
+    const scale = cells / size;
+    for (let z = 0, index = 0; z < size; z++) {
+      const fz = z * scale;
+      const z0 = Math.floor(fz);
+      const tz = (fz - z0) * (fz - z0) * (3 - 2 * (fz - z0));
+      for (let y = 0; y < size; y++) {
+        const fy = y * scale;
+        const y0 = Math.floor(fy);
+        const ty = (fy - y0) * (fy - y0) * (3 - 2 * (fy - y0));
+        for (let x = 0; x < size; x++, index++) {
+          const fx = x * scale;
+          const x0 = Math.floor(fx);
+          const tx = (fx - x0) * (fx - x0) * (3 - 2 * (fx - x0));
+          const bottom = THREE.MathUtils.lerp(
+            THREE.MathUtils.lerp(at(x0, y0, z0), at(x0 + 1, y0, z0), tx),
+            THREE.MathUtils.lerp(at(x0, y0 + 1, z0), at(x0 + 1, y0 + 1, z0), tx), ty);
+          const top = THREE.MathUtils.lerp(
+            THREE.MathUtils.lerp(at(x0, y0, z0 + 1), at(x0 + 1, y0, z0 + 1), tx),
+            THREE.MathUtils.lerp(at(x0, y0 + 1, z0 + 1), at(x0 + 1, y0 + 1, z0 + 1), tx), ty);
+          total[index] += amplitude * THREE.MathUtils.lerp(bottom, top, tz);
+        }
+      }
+    }
+    amplitude *= .5;
+  }
+  const data = new Uint8Array(total.length);
+  for (let i = 0; i < total.length; i++) data[i] = THREE.MathUtils.clamp((total[i] / 1.875 - .5) * 2.2 + .5, 0, 1) * 255;
+  const texture = new THREE.Data3DTexture(data, size, size, size);
+  texture.format = THREE.RedFormat;
+  texture.type = THREE.UnsignedByteType;
+  texture.wrapS = texture.wrapT = texture.wrapR = THREE.RepeatWrapping;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.generateMipmaps = true;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+function createStarCloud(count, sense, fade, pixelRatio) {
+  let seed = 26670;
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const clusterCount = Math.round(count * .1);
+  const total = count + clusterCount;
+  const positions = new Float32Array(total * 3);
+  const tints = new Float32Array(total * 3);
+  const sizes = new Float32Array(total);
+  const winding = 1 / Math.tan(ARM_PITCH);
+  const sunWind = Math.log(SUN_GALACTIC_RADIUS_LY / 1000) * winding;
+  const barX = Math.cos(BAR_ANGLE);
+  const barZ = sense * Math.sin(BAR_ANGLE);
+  for (let i = 0; i < total; i++) {
+    let x, y, z, brightness;
+    let warm = random();
+    if (i >= count) {
+      const radius = NUCLEAR_CLUSTER_CORE_LY / Math.sqrt(Math.max(1e-6, random()) ** (-2 / 3) - 1);
+      if (radius > 400) {
+        i--;
+        continue;
+      }
+      const cosine = 2 * random() - 1;
+      const sine = Math.sqrt(1 - cosine * cosine);
+      const angle = 2 * Math.PI * random();
+      x = radius * sine * Math.cos(angle);
+      y = radius * cosine * .8;
+      z = radius * sine * Math.sin(angle);
+      warm = .5 + .5 * warm;
+      brightness = .25 + .35 * random();
+    } else if (i < count * .32) {
+      const along = gaussian(random) * 5500;
+      const across = gaussian(random) * 1700;
+      x = along * barX - across * barZ;
+      z = along * barZ + across * barX;
+      y = gaussian(random) * 1300;
+      warm = .65 + .35 * warm;
+      brightness = .16 + .2 * random();
+    } else {
+      const r = 3500 - 11500 * Math.log(Math.max(1e-6, random()));
+      if (r > GALAXY_RADIUS_LY) {
+        i--;
+        continue;
+      }
+      const inArm = random() < .72;
+      const arm = Math.floor(random() * 2) * Math.PI;
+      const phi = inArm
+        ? arm + Math.PI / 2 + sunWind - Math.log(r / 1000) * winding + gaussian(random) * .28
+        : random() * 2 * Math.PI;
+      x = r * Math.cos(phi);
+      z = sense * r * Math.sin(phi);
+      y = gaussian(random) * (250 + 250 * Math.exp(-r / 8000));
+      warm = inArm ? warm * .55 : .35 + .5 * warm;
+      brightness = inArm ? .2 + .35 * random() : .1 + .15 * random();
+    }
+    positions.set([x, y, z], i * 3);
+    tints.set([brightness * (.72 + .28 * warm), brightness * (.8 + .1 * warm), brightness * (1 - .38 * warm)], i * 3);
+    sizes[i] = .7 + random() * random() * 1.8;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('tint', new THREE.BufferAttribute(tints, 3));
+  geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+  const cloud = new THREE.Points(geometry, new THREE.ShaderMaterial({
+    uniforms: { fade, pixelRatio },
+    vertexShader: starVertex, fragmentShader: starFragment,
+    transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+  }));
+  cloud.frustumCulled = false;
+  return cloud;
+}
+
+function verticalProfile(height, scale) {
+  const flattening = 1 / (1 + (height / scale) ** 2);
+  return flattening * flattening;
+}
+
+function surroundingLight({ x, y, z }) {
+  const radius = Math.hypot(x, z);
+  const disk = 2 * Math.exp(-radius / 11500) * verticalProfile(y, 1000);
+  const bulge = 2 * Math.exp(-Math.hypot(radius, y / .6) / 2300);
+  const nuclearDisk = 1.5 * Math.exp(-radius / 500) * verticalProfile(y, 150);
+  const cluster = 1.47 / (1 + (radius * radius + y * y) / NUCLEAR_CLUSTER_CORE_LY ** 2);
+  return disk + bulge + nuclearDisk + cluster;
+}
+
+function fullScreenTriangle(material) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+export function createGalaxy(renderer, { center, sun, north, rotation, compact }) {
+  const scene = new THREE.Scene();
+  const volumeScene = new THREE.Scene();
+  const compositeScene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(54, 1, 1e-3, 1e6);
+  const towardSun = new THREE.Vector3().subVectors(sun.position, center.position).projectOnPlane(north).normalize();
+  const side = new THREE.Vector3().crossVectors(towardSun, north);
+  const sense = Math.sign(side.dot(rotation)) || 1;
+  const frameRotation = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(towardSun, north, side));
+  const frame = new THREE.Group();
+  const volumeFrame = new THREE.Group();
+  frame.quaternion.copy(frameRotation);
+  volumeFrame.quaternion.copy(frameRotation);
+  scene.add(frame);
+  volumeScene.add(volumeFrame);
+
+  const fade = { value: 0 };
+  const exposure = { value: 1 };
+  const pixelSpread = { value: .001 };
+  const pixelRatio = { value: 1 };
+  const frameInverse = frameRotation.clone().invert();
+  const localCamera = new THREE.Vector3();
+  const size = compact ? 1024 : 2048;
+  const target = new THREE.WebGLRenderTarget(size, size, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  target.texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+  const clumps = createNoiseVolume(NOISE_SIZE);
+  const volumeTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+
+  const volume = fullScreenTriangle(new THREE.ShaderMaterial({
+    uniforms: {
+      map: { value: target.texture }, clumps: { value: clumps }, fade, exposure, pixelSpread, mapTexels: { value: size },
+      barAxis: { value: new THREE.Vector2(Math.cos(BAR_ANGLE), sense * Math.sin(BAR_ANGLE)) },
+    },
+    vertexShader: volumeVertex, fragmentShader: volumeFragment,
+    depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+  }));
+  volumeFrame.add(volume);
+  const compositeResolution = { value: new THREE.Vector2(1, 1) };
+  compositeScene.add(fullScreenTriangle(new THREE.ShaderMaterial({
+    uniforms: { volume: { value: volumeTarget.texture }, resolution: compositeResolution },
+    vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: compositeFragment,
+    transparent: true, depthTest: false, depthWrite: false,
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  })));
+  frame.add(createStarCloud(compact ? 20000 : 45000, sense, fade, pixelRatio));
+
+  function bake() {
+    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      uniforms: { sense: { value: sense } },
+      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: bakeFragment,
+      depthTest: false, depthWrite: false,
+    }));
+    quad.frustumCulled = false;
+    const bakeScene = new THREE.Scene();
+    bakeScene.add(quad);
+    const previous = renderer.getRenderTarget();
+    renderer.setRenderTarget(target);
+    renderer.clear();
+    renderer.render(bakeScene, camera);
+    renderer.setRenderTarget(previous);
+    quad.geometry.dispose();
+    quad.material.dispose();
+  }
+
+  function resize(width, height) {
+    compositeResolution.value.set(width, height);
+    volumeTarget.setSize(Math.max(1, Math.round(width * VOLUME_RESOLUTION_SCALE)), Math.max(1, Math.round(height * VOLUME_RESOLUTION_SCALE)));
+  }
+
+  let skyFade = 1;
+  function update(observer, orientation) {
+    const fromSunLy = observer.distanceTo(sun.position) / LIGHT_YEAR;
+    fade.value = THREE.MathUtils.smoothstep(fromSunLy, GALAXY_FADE_START_LY, GALAXY_FADE_END_LY);
+    skyFade = 1 - THREE.MathUtils.smoothstep(fromSunLy, SKY_FADE_START_LY, SKY_FADE_END_LY);
+    camera.position.subVectors(observer, center.position).divideScalar(LIGHT_YEAR);
+    camera.quaternion.copy(orientation);
+    exposure.value = 1 / (1 + 2 * surroundingLight(localCamera.copy(camera.position).applyQuaternion(frameInverse)));
+  }
+
+  function draw() {
+    const previous = renderer.getRenderTarget();
+    renderer.setRenderTarget(volumeTarget);
+    pixelSpread.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / volumeTarget.height;
+    renderer.render(volumeScene, camera);
+    renderer.setRenderTarget(previous);
+    renderer.render(compositeScene, camera);
+    renderer.render(scene, camera);
+  }
+
+  function drawFace(faceCamera, faceSize) {
+    pixelSpread.value = 2 / faceSize;
+    renderer.render(volumeScene, faceCamera);
+    renderer.render(scene, faceCamera);
+  }
+
+  return {
+    scene, volumeScene, compositeScene, volumeTarget, camera, bake, update, draw, drawFace, resize, pixelRatio,
+    get visible() { return fade.value > 0; },
+    get skyFade() { return skyFade; },
+    textures: [target.texture, clumps],
+  };
+}

@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+node_modules/
+*.log
+.env
+.env.*
+.claude/settings.local.json
+ezuniversum/test-results/
+ezuniversum/exoplanet-sources/

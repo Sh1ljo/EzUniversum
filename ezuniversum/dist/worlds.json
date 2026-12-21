@@ -1,0 +1,2276 @@
+{
+  "sun": {
+    "name": "Sun",
+    "type": "Main-sequence star",
+    "radius": 695700,
+    "gravitationalParameter": 132712440041.27942,
+    "landable": false,
+    "clearance": 10000,
+    "absoluteMagnitude": 4.83,
+    "photosphere": [
+      1,
+      0.85,
+      0.55
+    ],
+    "beacon": [
+      1,
+      0.9,
+      0.72
+    ],
+    "description": "The star at the center of the solar system. Fusion in its core turns hydrogen into helium and releases the energy that lights Earth.",
+    "facts": [
+      [
+        "Mean radius",
+        "695,700 km"
+      ],
+      [
+        "Surface temperature",
+        "≈ 5,500 °C"
+      ],
+      [
+        "Solar system mass",
+        "99.8%"
+      ]
+    ],
+    "insight": "About 1.3 million Earths could fit inside the Sun by volume.",
+    "source": "https://science.nasa.gov/sun/facts/"
+  },
+  "mercury": {
+    "name": "Mercury",
+    "type": "Terrestrial planet",
+    "radius": 2439.4,
+    "gravitationalParameter": 22031.868551,
+    "albedo": 0.142,
+    "orbit": [
+      [
+        0.38709927,
+        0.20563593,
+        7.00497902,
+        252.2503235,
+        77.45779628,
+        48.33076593
+      ],
+      [
+        3.7e-7,
+        0.00001906,
+        -0.00594749,
+        149472.67411175,
+        0.16047689,
+        -0.12534081
+      ]
+    ],
+    "pole": [
+      281.0103,
+      61.4155
+    ],
+    "rotationPeriod": 5067032,
+    "map": "worlds/mercury/surface.jpg",
+    "detailMap": "worlds/mercury/detail.webp",
+    "beacon": [
+      0.8,
+      0.76,
+      0.7
+    ],
+    "haze": [
+      0,
+      0,
+      0
+    ],
+    "terrain": {
+      "profile": "scarps",
+      "seed": 313,
+      "grid": "mercury_relief_15m_p.nc"
+    },
+    "description": "The smallest planet and the closest to the Sun. Its cratered surface swings from about 430 °C by day to −180 °C at night.",
+    "facts": [
+      [
+        "Mean radius",
+        "2,440 km"
+      ],
+      [
+        "Length of day",
+        "176 Earth days"
+      ],
+      [
+        "Average distance to Sun",
+        "0.39 AU"
+      ]
+    ],
+    "insight": "Mercury spins three times for every two orbits, so one sunrise to the next takes two Mercury years.",
+    "source": "https://science.nasa.gov/mercury/facts/"
+  },
+  "venus": {
+    "name": "Venus",
+    "type": "Terrestrial planet",
+    "radius": 6051.8,
+    "gravitationalParameter": 324858.592,
+    "albedo": 0.689,
+    "orbit": [
+      [
+        0.72333566,
+        0.00677672,
+        3.39467605,
+        181.9790995,
+        131.60246718,
+        76.67984255
+      ],
+      [
+        0.0000039,
+        -0.00004107,
+        -0.0007889,
+        58517.81538729,
+        0.00268329,
+        -0.27769418
+      ]
+    ],
+    "pole": [
+      272.76,
+      67.16
+    ],
+    "rotationPeriod": -20997153,
+    "map": "worlds/venus/surface.jpg",
+    "detailMap": "worlds/venus/detail.webp",
+    "beacon": [
+      1,
+      0.96,
+      0.84
+    ],
+    "haze": [
+      0.3,
+      0.25,
+      0.13
+    ],
+    "atmosphere": {
+      "scale": 1.035,
+      "day": [
+        0.95,
+        0.82,
+        0.52
+      ],
+      "dusk": [
+        0.85,
+        0.45,
+        0.15
+      ],
+      "strength": 0.9,
+      "sky": [
+        [
+          0.53,
+          0.26,
+          0.075
+        ],
+        [
+          0.78,
+          0.54,
+          0.26
+        ],
+        55,
+        85
+      ]
+    },
+    "terrain": {
+      "profile": "volcanic",
+      "seed": 312,
+      "grid": "venus_relief_15m_p.nc",
+      "cloudDeck": true
+    },
+    "description": "Earth’s nearest planetary neighbor hides beneath thick clouds of sulfuric acid. Its dense carbon dioxide atmosphere makes it the hottest planet.",
+    "facts": [
+      [
+        "Mean radius",
+        "6,052 km"
+      ],
+      [
+        "Surface temperature",
+        "≈ 475 °C"
+      ],
+      [
+        "Average distance to Sun",
+        "0.72 AU"
+      ]
+    ],
+    "insight": "Venus spins backward, and so slowly that one rotation takes 243 Earth days, longer than its 225-day year.",
+    "source": "https://science.nasa.gov/venus/facts/"
+  },
+  "earth": {
+    "name": "Earth",
+    "type": "Terrestrial planet",
+    "radius": 6371,
+    "gravitationalParameter": 398600.435507,
+    "albedo": 0.434,
+    "orbit": [
+      [
+        1.00000261,
+        0.01671123,
+        -0.00001531,
+        100.46457166,
+        102.93768193,
+        0
+      ],
+      [
+        0.00000562,
+        -0.00004392,
+        -0.01294668,
+        35999.37244981,
+        0.32327364,
+        0
+      ]
+    ],
+    "map": "worlds/earth/surface.jpg",
+    "beacon": [
+      0.62,
+      0.78,
+      1
+    ],
+    "atmosphere": {
+      "scale": 1.024,
+      "day": [
+        0.06,
+        0.31,
+        0.8
+      ],
+      "dusk": [
+        0.95,
+        0.38,
+        0.1
+      ],
+      "strength": 1,
+      "night": 0.035,
+      "sky": [
+        [
+          0.035,
+          0.17,
+          0.43
+        ],
+        [
+          0.33,
+          0.49,
+          0.65
+        ],
+        16,
+        105
+      ]
+    },
+    "description": "Our home planet. Liquid oceans cover about 71% of its surface, and a thin atmosphere protects the life below.",
+    "facts": [
+      [
+        "Mean radius",
+        "6,371 km"
+      ],
+      [
+        "Length of day",
+        "24 hours"
+      ],
+      [
+        "Average distance to Sun",
+        "1 AU"
+      ]
+    ],
+    "insight": "Sunlight takes about 8 minutes and 19 seconds to reach Earth.",
+    "source": "https://science.nasa.gov/earth/facts/"
+  },
+  "moon": {
+    "name": "Moon",
+    "type": "Natural satellite",
+    "radius": 1737.4,
+    "gravitationalParameter": 4902.800118,
+    "albedo": 0.12,
+    "parent": "earth",
+    "map": "worlds/moon/surface.webp",
+    "detailMap": "worlds/moon/detail.webp",
+    "beacon": [
+      0.85,
+      0.84,
+      0.8
+    ],
+    "terrain": {
+      "profile": "craters",
+      "seed": 311,
+      "grid": "moon_relief_15m_p.nc",
+      "elevationAlpha": true
+    },
+    "description": "Earth’s only natural satellite. Its dark plains are ancient lava flows, while bright highlands are scarred by impact craters.",
+    "facts": [
+      [
+        "Mean radius",
+        "1,737 km"
+      ],
+      [
+        "Average distance to Earth",
+        "384,400 km"
+      ],
+      [
+        "Orbit period",
+        "27.3 days"
+      ]
+    ],
+    "insight": "The Moon spins once per orbit, so roughly the same side always faces Earth. Light takes about 1.28 seconds to cross the gap between their centers.",
+    "source": "https://science.nasa.gov/moon/facts/"
+  },
+  "mars": {
+    "name": "Mars",
+    "type": "Terrestrial planet",
+    "radius": 3389.5,
+    "gravitationalParameter": 42828.375816,
+    "albedo": 0.17,
+    "orbit": [
+      [
+        1.52371034,
+        0.0933941,
+        1.84969142,
+        -4.55343205,
+        -23.94362959,
+        49.55953891
+      ],
+      [
+        0.00001847,
+        0.00007882,
+        -0.00813131,
+        19140.30268499,
+        0.44441088,
+        -0.29257343
+      ]
+    ],
+    "pole": [
+      317.269202,
+      54.432516
+    ],
+    "rotationPeriod": 88642.66,
+    "map": "worlds/mars/surface.jpg",
+    "detailMap": "worlds/mars/detail.webp",
+    "beacon": [
+      1,
+      0.62,
+      0.42
+    ],
+    "haze": [
+      0.22,
+      0.13,
+      0.08
+    ],
+    "atmosphere": {
+      "scale": 1.014,
+      "day": [
+        0.8,
+        0.45,
+        0.26
+      ],
+      "dusk": [
+        0.25,
+        0.45,
+        0.85
+      ],
+      "strength": 0.7,
+      "sky": [
+        [
+          0.33,
+          0.17,
+          0.1
+        ],
+        [
+          0.62,
+          0.39,
+          0.24
+        ],
+        16,
+        44
+      ]
+    },
+    "terrain": {
+      "profile": "ridges",
+      "seed": 310,
+      "grid": "mars_relief_15m_p.nc"
+    },
+    "description": "A cold desert world. Iron oxide dust gives it a rusty color, and it has polar ice caps, extinct volcanoes, and deep canyons.",
+    "facts": [
+      [
+        "Mean radius",
+        "3,390 km"
+      ],
+      [
+        "Length of day",
+        "24.6 hours"
+      ],
+      [
+        "Average distance to Sun",
+        "1.52 AU"
+      ]
+    ],
+    "insight": "Olympus Mons, the largest volcano in the solar system, is about three times as tall as Mount Everest.",
+    "source": "https://science.nasa.gov/mars/facts/"
+  },
+  "phobos": {
+    "name": "Phobos",
+    "type": "Moon of Mars",
+    "radius": 11.08,
+    "gravitationalParameter": 0.0007087,
+    "albedo": 0.071,
+    "parent": "mars",
+    "satelliteState": [
+      -7659.9,
+      3973.2,
+      3873.9,
+      0.430608,
+      -0.0485547,
+      0.9012321,
+      0.3189103
+    ],
+    "map": "worlds/phobos/surface.webp",
+    "terrain": {
+      "profile": "craters",
+      "seed": 410,
+      "groundColor": [
+        104,
+        94,
+        83
+      ]
+    },
+    "beacon": [
+      0.72,
+      0.68,
+      0.64
+    ]
+  },
+  "deimos": {
+    "name": "Deimos",
+    "type": "Moon of Mars",
+    "radius": 6.2,
+    "gravitationalParameter": 0.0000962,
+    "albedo": 0.068,
+    "parent": "mars",
+    "satelliteState": [
+      16642.6,
+      15249.9,
+      -6374.8,
+      0.4040584,
+      -0.0593891,
+      0.9128032,
+      1.2624418
+    ],
+    "map": "worlds/deimos/surface.webp",
+    "terrain": {
+      "profile": "craters",
+      "seed": 411,
+      "groundColor": [
+        125,
+        112,
+        101
+      ]
+    },
+    "beacon": [
+      0.78,
+      0.72,
+      0.66
+    ]
+  },
+  "ceres": {
+    "name": "Ceres",
+    "type": "Dwarf planet",
+    "radius": 470,
+    "gravitationalParameter": 62.62905,
+    "albedo": 0.09,
+    "orbit": [
+      [
+        2.76649602,
+        0.07837563,
+        10.58336046,
+        160.59387473,
+        154.41722022,
+        80.49435747
+      ],
+      [
+        0,
+        0,
+        0,
+        7823.46643894,
+        0,
+        0
+      ]
+    ],
+    "pole": [
+      291.42763,
+      66.76033
+    ],
+    "rotationPeriod": 32667.01,
+    "map": "worlds/ceres/surface.webp",
+    "detailMap": "worlds/ceres/detail.webp",
+    "beacon": [
+      0.78,
+      0.77,
+      0.74
+    ],
+    "terrain": {
+      "profile": "craters",
+      "seed": 320,
+      "grid": "ceres-dawn-relief.tif",
+      "elevationOffset": 30000,
+      "groundColor": [
+        113,
+        111,
+        108
+      ]
+    },
+    "description": "The largest body in the main asteroid belt between Mars and Jupiter. The bright patches in its 92 km Occator Crater are salt deposits.",
+    "facts": [
+      [
+        "Mean radius",
+        "470 km"
+      ],
+      [
+        "Length of day",
+        "9.07 hours"
+      ],
+      [
+        "Orbital period",
+        "4.6 Earth years"
+      ]
+    ],
+    "insight": "Dawn imaged salts left by brine in Occator Crater. Cerealia Facula is the brightest of those deposits.",
+    "source": "https://science.nasa.gov/mission/dawn/science/ceres/"
+  },
+  "jupiter": {
+    "name": "Jupiter",
+    "type": "Gas giant",
+    "radius": 71492,
+    "gravitationalParameter": 126712764.1,
+    "albedo": 0.538,
+    "landable": false,
+    "clearance": 1000,
+    "orbit": [
+      [
+        5.202887,
+        0.04838624,
+        1.30439695,
+        34.39644051,
+        14.72847983,
+        100.47390909
+      ],
+      [
+        -0.00011607,
+        -0.00013253,
+        -0.00183714,
+        3034.74612775,
+        0.21252668,
+        0.20469106
+      ]
+    ],
+    "pole": [
+      268.056595,
+      64.495303
+    ],
+    "rotationPeriod": 35730,
+    "polarRadius": 66854,
+    "map": "worlds/jupiter/surface.jpg",
+    "detailMap": "worlds/jupiter/detail.webp",
+    "beacon": [
+      1,
+      0.93,
+      0.8
+    ],
+    "haze": [
+      0.09,
+      0.08,
+      0.07
+    ],
+    "description": "The largest planet, more than twice as massive as all the other planets combined. Its bands are clouds of ammonia and water.",
+    "facts": [
+      [
+        "Mean radius",
+        "69,911 km"
+      ],
+      [
+        "Length of day",
+        "9.9 hours"
+      ],
+      [
+        "Average distance to Sun",
+        "5.2 AU"
+      ]
+    ],
+    "insight": "The Great Red Spot is a storm larger than Earth that has raged for hundreds of years.",
+    "source": "https://science.nasa.gov/jupiter/facts/"
+  },
+  "io": {
+    "volcanicSurface": true,
+    "name": "Io",
+    "type": "Moon of Jupiter",
+    "radius": 1821.49,
+    "gravitationalParameter": 5959.91547,
+    "albedo": 0.63,
+    "parent": "jupiter",
+    "satelliteState": [
+      -354897,
+      231075.4,
+      3270.1,
+      -0.01436,
+      -0.0361958,
+      0.9992415,
+      1.7691421
+    ],
+    "map": "worlds/io/surface.webp",
+    "detailMap": "worlds/io/detail.webp",
+    "terrain": {
+      "profile": "volcanic",
+      "seed": 412,
+      "groundColor": [
+        187,
+        149,
+        75
+      ]
+    },
+    "beacon": [
+      1,
+      0.93,
+      0.62
+    ]
+  },
+  "europa": {
+    "name": "Europa",
+    "type": "Moon of Jupiter",
+    "radius": 1560.8,
+    "gravitationalParameter": 3202.7121,
+    "albedo": 0.67,
+    "parent": "jupiter",
+    "satelliteState": [
+      -313296.3,
+      -592424,
+      -24009.6,
+      -0.0199962,
+      -0.0299267,
+      0.9993521,
+      3.5509893
+    ],
+    "map": "worlds/europa/surface.webp",
+    "terrain": {
+      "profile": "ice-ridges",
+      "seed": 413,
+      "groundColor": [
+        199,
+        185,
+        159
+      ]
+    },
+    "detailMap": "worlds/europa/detail.webp",
+    "beacon": [
+      0.96,
+      0.92,
+      0.86
+    ]
+  },
+  "ganymede": {
+    "name": "Ganymede",
+    "type": "Moon of Jupiter",
+    "radius": 2631.2,
+    "gravitationalParameter": 9887.83275,
+    "albedo": 0.43,
+    "parent": "jupiter",
+    "satelliteState": [
+      1013324.3,
+      336739.8,
+      27711.6,
+      -0.0146306,
+      -0.0381983,
+      0.9991631,
+      7.154532
+    ],
+    "map": "worlds/ganymede/surface.webp",
+    "terrain": {
+      "profile": "ice-ridges",
+      "seed": 414,
+      "groundColor": [
+        155,
+        151,
+        145
+      ]
+    },
+    "detailMap": "worlds/ganymede/detail.webp",
+    "beacon": [
+      0.86,
+      0.84,
+      0.8
+    ]
+  },
+  "callisto": {
+    "name": "Callisto",
+    "type": "Moon of Jupiter",
+    "radius": 2410.3,
+    "gravitationalParameter": 7179.2834,
+    "albedo": 0.22,
+    "parent": "jupiter",
+    "satelliteState": [
+      -1765429.4,
+      686386.3,
+      -2245.9,
+      -0.0134424,
+      -0.0313046,
+      0.9994195,
+      16.6876371
+    ],
+    "map": "worlds/callisto/surface.webp",
+    "terrain": {
+      "profile": "craters",
+      "seed": 415,
+      "groundColor": [
+        104,
+        98,
+        93
+      ]
+    },
+    "detailMap": "worlds/callisto/detail.webp",
+    "beacon": [
+      0.74,
+      0.7,
+      0.66
+    ]
+  },
+  "saturn": {
+    "name": "Saturn",
+    "type": "Gas giant",
+    "radius": 60268,
+    "gravitationalParameter": 37940584.8418,
+    "albedo": 0.499,
+    "landable": false,
+    "clearance": 1000,
+    "orbit": [
+      [
+        9.53667594,
+        0.05386179,
+        2.48599187,
+        49.95424423,
+        92.59887831,
+        113.66242448
+      ],
+      [
+        -0.0012506,
+        -0.00050991,
+        0.00193609,
+        1222.49362201,
+        -0.41897216,
+        -0.28867794
+      ]
+    ],
+    "pole": [
+      40.589,
+      83.537
+    ],
+    "rotationPeriod": 38362,
+    "polarRadius": 54364,
+    "rings": {
+      "inner": 70200,
+      "outer": 141000
+    },
+    "map": "worlds/saturn/surface.jpg",
+    "detailMap": "worlds/saturn/detail.webp",
+    "beacon": [
+      1,
+      0.9,
+      0.7
+    ],
+    "haze": [
+      0.09,
+      0.08,
+      0.06
+    ],
+    "description": "A gas giant made mostly of hydrogen and helium, circled by a broad system of icy rings.",
+    "facts": [
+      [
+        "Mean radius",
+        "58,232 km"
+      ],
+      [
+        "Length of day",
+        "10.7 hours"
+      ],
+      [
+        "Average distance to Sun",
+        "9.5 AU"
+      ]
+    ],
+    "insight": "Saturn’s rings extend up to 282,000 km from the planet, but the main rings are typically only about 10 meters thick.",
+    "source": "https://science.nasa.gov/saturn/facts/"
+  },
+  "mimas": {
+    "name": "Mimas",
+    "type": "Moon of Saturn",
+    "radius": 198.2,
+    "gravitationalParameter": 2.50349,
+    "albedo": 0.962,
+    "parent": "saturn",
+    "satelliteState": [
+      179852.9,
+      -34147.9,
+      2912.9,
+      0.078188,
+      0.4860568,
+      0.8704226,
+      0.9424219
+    ],
+    "map": "worlds/mimas/surface.webp",
+    "terrain": {
+      "profile": "craters",
+      "seed": 416,
+      "groundColor": [
+        180,
+        184,
+        184
+      ]
+    },
+    "detailMap": "worlds/mimas/detail.webp",
+    "beacon": [
+      0.9,
+      0.9,
+      0.9
+    ]
+  },
+  "enceladus": {
+    "name": "Enceladus",
+    "type": "Moon of Saturn",
+    "radius": 252.1,
+    "gravitationalParameter": 7.21037,
+    "albedo": 1.375,
+    "parent": "saturn",
+    "satelliteState": [
+      -232037.9,
+      56457.9,
+      -7128.5,
+      0.0853796,
+      0.4623409,
+      0.8825821,
+      1.3702226
+    ],
+    "map": "worlds/enceladus/surface.webp",
+    "terrain": {
+      "profile": "ice-ridges",
+      "seed": 417,
+      "groundColor": [
+        211,
+        226,
+        231
+      ]
+    },
+    "detailMap": "worlds/enceladus/detail.webp",
+    "beacon": [
+      0.95,
+      0.97,
+      1
+    ]
+  },
+  "tethys": {
+    "name": "Tethys",
+    "type": "Moon of Saturn",
+    "radius": 531.1,
+    "gravitationalParameter": 41.21353,
+    "albedo": 1.229,
+    "parent": "saturn",
+    "satelliteState": [
+      185627.6,
+      -207530.9,
+      96472.8,
+      0.0682753,
+      0.4701252,
+      0.879955,
+      1.8878029
+    ],
+    "map": "worlds/tethys/surface.webp",
+    "terrain": {
+      "profile": "craters",
+      "seed": 418,
+      "groundColor": [
+        196,
+        200,
+        196
+      ]
+    },
+    "detailMap": "worlds/tethys/detail.webp",
+    "beacon": [
+      0.93,
+      0.93,
+      0.94
+    ]
+  },
+  "dione": {
+    "name": "Dione",
+    "type": "Moon of Saturn",
+    "radius": 561.4,
+    "gravitationalParameter": 73.11607,
+    "albedo": 0.998,
+    "parent": "saturn",
+    "satelliteState": [
+      42205.9,
+      -334671,
+      171118.1,
+      0.0851933,
+      0.4620874,
+      0.8827329,
+      2.7369304
+    ],
+    "map": "worlds/dione/surface.webp",
+    "terrain": {
+      "profile": "scarps",
+      "seed": 419,
+      "groundColor": [
+        186,
+        185,
+        180
+      ]
+    },
+    "detailMap": "worlds/dione/detail.webp",
+    "beacon": [
+      0.9,
+      0.9,
+      0.92
+    ]
+  },
+  "rhea": {
+    "name": "Rhea",
+    "type": "Moon of Saturn",
+    "radius": 763.5,
+    "gravitationalParameter": 153.94175,
+    "albedo": 0.949,
+    "parent": "saturn",
+    "satelliteState": [
+      -47098.3,
+      465947.3,
+      -242409.7,
+      0.0826406,
+      0.4665109,
+      0.8806464,
+      4.5174824
+    ],
+    "map": "worlds/rhea/surface.webp",
+    "terrain": {
+      "profile": "craters",
+      "seed": 420,
+      "groundColor": [
+        174,
+        176,
+        174
+      ]
+    },
+    "detailMap": "worlds/rhea/detail.webp",
+    "beacon": [
+      0.9,
+      0.89,
+      0.88
+    ]
+  },
+  "titan": {
+    "name": "Titan",
+    "type": "Moon of Saturn",
+    "radius": 2574.76,
+    "gravitationalParameter": 8978.1371,
+    "albedo": 0.22,
+    "parent": "saturn",
+    "satelliteState": [
+      1018811.9,
+      508843.3,
+      -363703.3,
+      0.0880636,
+      0.4564988,
+      0.8853551,
+      15.947548
+    ],
+    "map": "worlds/titan/surface.webp",
+    "terrain": {
+      "profile": "dunes",
+      "seed": 421
+    },
+    "detailMap": "worlds/titan/detail.webp",
+    "beacon": [
+      1,
+      0.76,
+      0.42
+    ],
+    "haze": [
+      0.34,
+      0.2,
+      0.06
+    ],
+    "atmosphere": {
+      "scale": 1.035,
+      "day": [
+        0.95,
+        0.58,
+        0.22
+      ],
+      "dusk": [
+        0.75,
+        0.35,
+        0.1
+      ],
+      "strength": 0.85
+    }
+  },
+  "iapetus": {
+    "name": "Iapetus",
+    "type": "Moon of Saturn",
+    "radius": 734.3,
+    "gravitationalParameter": 120.51511,
+    "albedo": 0.3,
+    "parent": "saturn",
+    "satelliteState": [
+      -3331305.8,
+      -1191806.2,
+      942854.1,
+      0.1921019,
+      0.2197133,
+      0.9564638,
+      79.2863162
+    ],
+    "map": "worlds/iapetus/surface.webp",
+    "terrain": {
+      "profile": "ridges",
+      "seed": 422,
+      "groundColor": [
+        151,
+        141,
+        129
+      ]
+    },
+    "detailMap": "worlds/iapetus/detail.webp",
+    "beacon": [
+      0.86,
+      0.8,
+      0.72
+    ]
+  },
+  "uranus": {
+    "name": "Uranus",
+    "type": "Ice giant",
+    "radius": 25559,
+    "gravitationalParameter": 5794556.4,
+    "albedo": 0.488,
+    "landable": false,
+    "clearance": 1000,
+    "orbit": [
+      [
+        19.18916464,
+        0.04725744,
+        0.77263783,
+        313.23810451,
+        170.9542763,
+        74.01692503
+      ],
+      [
+        -0.00196176,
+        -0.00004397,
+        -0.00242939,
+        428.48202785,
+        0.40805281,
+        0.04240589
+      ]
+    ],
+    "pole": [
+      257.311,
+      -15.175
+    ],
+    "rotationPeriod": -62064,
+    "polarRadius": 24973,
+    "map": "worlds/uranus/surface.jpg",
+    "beacon": [
+      0.72,
+      0.92,
+      0.96
+    ],
+    "haze": [
+      0.09,
+      0.19,
+      0.22
+    ],
+    "atmosphere": {
+      "scale": 1.02,
+      "day": [
+        0.45,
+        0.85,
+        0.92
+      ],
+      "dusk": [
+        0.3,
+        0.6,
+        0.8
+      ],
+      "strength": 0.5
+    },
+    "description": "An ice giant tipped on its side. Methane in its atmosphere absorbs red light and gives the planet its blue-green color.",
+    "facts": [
+      [
+        "Mean radius",
+        "25,362 km"
+      ],
+      [
+        "Length of day",
+        "17 hours"
+      ],
+      [
+        "Average distance to Sun",
+        "19.2 AU"
+      ]
+    ],
+    "insight": "Uranus is tilted about 98 degrees, so each pole gets around 42 years of continuous sunlight, followed by 42 years of darkness.",
+    "source": "https://science.nasa.gov/uranus/facts/"
+  },
+  "miranda": {
+    "name": "Miranda",
+    "type": "Moon of Uranus",
+    "radius": 235.8,
+    "gravitationalParameter": 4.3,
+    "albedo": 0.32,
+    "parent": "uranus",
+    "satelliteState": [
+      -73460.7,
+      6959.4,
+      -106944.5,
+      0.286708,
+      0.9484268,
+      -0.1352222,
+      1.4134677
+    ],
+    "map": "worlds/miranda/surface.webp",
+    "detailMap": "worlds/miranda/detail.webp",
+    "terrain": {
+      "profile": "scarps",
+      "seed": 423,
+      "groundColor": [
+        166,
+        170,
+        170
+      ]
+    },
+    "beacon": [
+      0.85,
+      0.86,
+      0.88
+    ]
+  },
+  "ariel": {
+    "name": "Ariel",
+    "type": "Moon of Uranus",
+    "radius": 578.9,
+    "gravitationalParameter": 83.5,
+    "albedo": 0.53,
+    "parent": "uranus",
+    "satelliteState": [
+      -109512.3,
+      44751.5,
+      149965.5,
+      0.2116744,
+      0.9680679,
+      -0.1343075,
+      2.5203806
+    ],
+    "map": "worlds/ariel/surface.webp",
+    "detailMap": "worlds/ariel/detail.webp",
+    "terrain": {
+      "profile": "ice-ridges",
+      "seed": 424
+    },
+    "beacon": [
+      0.88,
+      0.88,
+      0.9
+    ]
+  },
+  "umbriel": {
+    "name": "Umbriel",
+    "type": "Moon of Uranus",
+    "radius": 584.7,
+    "gravitationalParameter": 85.1,
+    "albedo": 0.26,
+    "parent": "uranus",
+    "satelliteState": [
+      253771,
+      -62595.4,
+      -53250.4,
+      0.2106711,
+      0.9682953,
+      -0.1342454,
+      4.1441918
+    ],
+    "map": "worlds/umbriel/surface.webp",
+    "detailMap": "worlds/umbriel/detail.webp",
+    "terrain": {
+      "profile": "craters",
+      "seed": 425,
+      "groundColor": [
+        119,
+        119,
+        124
+      ]
+    },
+    "beacon": [
+      0.7,
+      0.7,
+      0.72
+    ]
+  },
+  "titania": {
+    "name": "Titania",
+    "type": "Moon of Uranus",
+    "radius": 788.9,
+    "gravitationalParameter": 226.9,
+    "albedo": 0.35,
+    "parent": "uranus",
+    "satelliteState": [
+      126235.2,
+      30560.8,
+      417186.5,
+      0.2120248,
+      0.9678868,
+      -0.1350579,
+      8.7058599
+    ],
+    "map": "worlds/titania/surface.webp",
+    "detailMap": "worlds/titania/detail.webp",
+    "terrain": {
+      "profile": "scarps",
+      "seed": 426,
+      "groundColor": [
+        157,
+        147,
+        143
+      ]
+    },
+    "beacon": [
+      0.84,
+      0.82,
+      0.8
+    ]
+  },
+  "oberon": {
+    "name": "Oberon",
+    "type": "Moon of Uranus",
+    "radius": 761.4,
+    "gravitationalParameter": 205.3,
+    "albedo": 0.31,
+    "parent": "uranus",
+    "satelliteState": [
+      380170.9,
+      -20038.2,
+      441856.1,
+      0.2108713,
+      0.9677888,
+      -0.1375434,
+      13.4630186
+    ],
+    "map": "worlds/oberon/surface.webp",
+    "detailMap": "worlds/oberon/detail.webp",
+    "terrain": {
+      "profile": "craters",
+      "seed": 427,
+      "groundColor": [
+        148,
+        135,
+        128
+      ]
+    },
+    "beacon": [
+      0.8,
+      0.76,
+      0.74
+    ]
+  },
+  "neptune": {
+    "name": "Neptune",
+    "type": "Ice giant",
+    "radius": 24764,
+    "gravitationalParameter": 6836527.10058,
+    "albedo": 0.442,
+    "landable": false,
+    "clearance": 1000,
+    "orbit": [
+      [
+        30.06992276,
+        0.00859048,
+        1.77004347,
+        -55.12002969,
+        44.96476227,
+        131.78422574
+      ],
+      [
+        0.00026291,
+        0.00005105,
+        0.00035372,
+        218.45945325,
+        -0.32241464,
+        -0.00508664
+      ]
+    ],
+    "pole": [
+      299.36,
+      43.46
+    ],
+    "rotationPeriod": 57996,
+    "polarRadius": 24341,
+    "map": "worlds/neptune/surface.jpg",
+    "beacon": [
+      0.55,
+      0.68,
+      1
+    ],
+    "haze": [
+      0.05,
+      0.11,
+      0.3
+    ],
+    "atmosphere": {
+      "scale": 1.02,
+      "day": [
+        0.25,
+        0.45,
+        1
+      ],
+      "dusk": [
+        0.2,
+        0.35,
+        0.9
+      ],
+      "strength": 0.55
+    },
+    "description": "The most distant planet, a dark and cold ice giant whipped by supersonic winds.",
+    "facts": [
+      [
+        "Mean radius",
+        "24,622 km"
+      ],
+      [
+        "Length of day",
+        "16 hours"
+      ],
+      [
+        "Average distance to Sun",
+        "30.1 AU"
+      ]
+    ],
+    "insight": "Neptune’s winds reach more than 2,000 km/h. One Neptune year lasts about 165 Earth years.",
+    "source": "https://science.nasa.gov/neptune/facts/"
+  },
+  "triton": {
+    "name": "Triton",
+    "type": "Moon of Neptune",
+    "radius": 1352.6,
+    "gravitationalParameter": 1428.49546,
+    "albedo": 0.76,
+    "parent": "neptune",
+    "satelliteState": [
+      241071.8,
+      258395.5,
+      30922.1,
+      -0.5281574,
+      0.5682569,
+      -0.6309785,
+      5.8768415
+    ],
+    "map": "worlds/triton/surface.webp",
+    "terrain": {
+      "profile": "frost",
+      "seed": 428,
+      "groundColor": [
+        192,
+        177,
+        177
+      ]
+    },
+    "detailMap": "worlds/triton/detail.webp",
+    "beacon": [
+      0.95,
+      0.88,
+      0.86
+    ]
+  },
+  "pluto": {
+    "name": "Pluto",
+    "type": "Dwarf planet",
+    "radius": 1188.3,
+    "gravitationalParameter": 869.3,
+    "albedo": 0.52,
+    "lockedTo": "charon",
+    "orbit": [
+      [
+        39.48211675,
+        0.2488273,
+        17.14001206,
+        238.92903833,
+        224.06891629,
+        110.30393684
+      ],
+      [
+        -0.00031596,
+        0.0000517,
+        0.00004818,
+        145.20780515,
+        -0.04062942,
+        -0.01183482
+      ]
+    ],
+    "map": "worlds/pluto/surface.jpg",
+    "terrain": {
+      "profile": "frost",
+      "seed": 429,
+      "grid": "pluto_relief_15m_p.nc"
+    },
+    "detailMap": "worlds/pluto/detail.webp",
+    "beacon": [
+      0.91,
+      0.79,
+      0.67
+    ],
+    "atmosphere": {
+      "scale": 1.065,
+      "day": [
+        0.19,
+        0.39,
+        0.92
+      ],
+      "dusk": [
+        0.25,
+        0.47,
+        1
+      ],
+      "strength": 0.22,
+      "sky": [
+        [
+          0.0007,
+          0.0012,
+          0.003
+        ],
+        [
+          0.012,
+          0.033,
+          0.075
+        ],
+        7,
+        44
+      ]
+    }
+  },
+  "charon": {
+    "name": "Charon",
+    "type": "Moon of Pluto",
+    "radius": 606,
+    "gravitationalParameter": 106.1,
+    "albedo": 0.38,
+    "parent": "pluto",
+    "map": "worlds/charon/surface.webp",
+    "terrain": {
+      "profile": "scarps",
+      "seed": 430,
+      "groundColor": [
+        151,
+        147,
+        145
+      ]
+    },
+    "beacon": [
+      0.81,
+      0.78,
+      0.76
+    ]
+  },
+  "halley": {
+    "name": "Halley’s Comet",
+    "type": "Comet",
+    "radius": 5.5,
+    "gravitationalParameter": 0.0000147,
+    "albedo": 0.04,
+    "orbit": [
+      [
+        17.834,
+        0.96714,
+        162.26,
+        236.23,
+        169.75,
+        58.42
+      ],
+      [
+        0,
+        0,
+        0,
+        478.51,
+        0,
+        0
+      ]
+    ],
+    "pole": [
+      300,
+      -50
+    ],
+    "rotationPeriod": 190080,
+    "map": "worlds/halley/surface.png",
+    "terrain": {
+      "profile": "craters",
+      "seed": 1986,
+      "groundColor": [
+        58,
+        53,
+        49
+      ]
+    },
+    "beacon": [
+      0.82,
+      0.86,
+      0.95
+    ],
+    "description": "A periodic comet that returns to the inner solar system about every 76 years. Its dark bilobed nucleus is roughly 15 by 8 km.",
+    "facts": [
+      [
+        "Mean radius",
+        "About 5.5 km"
+      ],
+      [
+        "Orbital period",
+        "About 75 years"
+      ],
+      [
+        "Last perihelion",
+        "9 February 1986"
+      ],
+      [
+        "Next perihelion",
+        "28 July 2061"
+      ]
+    ],
+    "insight": "Giotto photographed the nucleus in 1986 and found it darker than coal, with bright dust and gas jets erupting from sunlit vents into a surrounding coma and tail.",
+    "source": "https://science.nasa.gov/solar-system/comets/1p-halley/"
+  },
+  "proxima": {
+    "name": "Proxima Centauri",
+    "type": "Red dwarf star",
+    "radius": 107280,
+    "gravitationalParameter": 16204000000,
+    "landable": false,
+    "clearance": 1500,
+    "absoluteMagnitude": 15.53,
+    "photosphere": [1, 0.48, 0.11],
+    "activity": 0.85,
+    "beacon": [
+      1,
+      0.62,
+      0.45
+    ],
+    "sky": {
+      "rightAscension": 217.42896,
+      "declination": -62.67949,
+      "distanceLy": 4.2465
+    },
+    "description": "The nearest star to the Sun, a small red dwarf in the Alpha Centauri triple system. It is far too faint to see without a telescope and often erupts in powerful flares.",
+    "facts": [
+      [
+        "Spectral type",
+        "M5.5 V red dwarf"
+      ],
+      [
+        "Surface temperature",
+        "≈ 2,750 °C"
+      ],
+      [
+        "Mass",
+        "12% of the Sun"
+      ],
+      [
+        "Distance from the Sun",
+        "4.25 light-years"
+      ]
+    ],
+    "insight": "Proxima circles the bright Alpha Centauri A and B pair from roughly 13,000 AU away and takes about 550,000 years to complete one orbit.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/proxima-centauri-b/"
+  },
+  "proxima-b": {
+    "name": "Proxima Centauri b",
+    "type": "Rocky exoplanet",
+    "radius": 6490,
+    "gravitationalParameter": 426500,
+    "albedo": 0.2,
+    "host": "proxima",
+    "lockedTo": "proxima",
+    "orbit": {
+      "distanceAU": 0.04856,
+      "periodDays": 11.1868,
+      "longitudeDegrees": 210
+    },
+    "map": "worlds/proxima-b/surface.webp",
+    "detailMap": "worlds/proxima-b/detail.webp",
+    "terrain": { "profile": "volcanic", "seed": 2016, "groundColor": [150, 150, 150], "groundTint": "map", "heightmap": "proxima-b/heightmap.png" },
+    "haze": [
+      0.16,
+      0.1,
+      0.06
+    ],
+    "atmosphere": {
+      "scale": 1.012,
+      "day": [
+        0.5,
+        0.34,
+        0.24
+      ],
+      "dusk": [
+        0.85,
+        0.5,
+        0.28
+      ],
+      "strength": 0.4,
+      "sky": [
+        [
+          0.1,
+          0.07,
+          0.05
+        ],
+        [
+          0.38,
+          0.24,
+          0.16
+        ],
+        2,
+        30
+      ]
+    },
+    "beacon": [
+      0.85,
+      0.62,
+      0.5
+    ],
+    "description": "The closest known exoplanet, a world at least as massive as Earth orbiting inside Proxima Centauri’s habitable zone. Its surface has never been seen; this globe is an illustration of a barren, tidally locked rock with ice on its night side.",
+    "facts": [
+      [
+        "Minimum mass",
+        "1.07 Earths"
+      ],
+      [
+        "Year",
+        "11.2 Earth days"
+      ],
+      [
+        "Discovered",
+        "2016, radial velocity"
+      ],
+      [
+        "Surface map",
+        "Illustrative — no image exists"
+      ]
+    ],
+    "insight": "Proxima b receives about two-thirds of the starlight Earth gets from the Sun, but its star’s frequent flares and X-rays may have stripped away any atmosphere.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/proxima-centauri-b/"
+  },
+  "trappist-1": {
+    "name": "TRAPPIST-1",
+    "type": "Ultracool red dwarf star",
+    "radius": 82930,
+    "gravitationalParameter": 11918000000,
+    "landable": false,
+    "clearance": 1200,
+    "absoluteMagnitude": 18.32,
+    "photosphere": [1, 0.38, 0.06],
+    "activity": 0.8,
+    "beacon": [
+      1,
+      0.5,
+      0.35
+    ],
+    "sky": {
+      "rightAscension": 346.62233,
+      "declination": -5.04144,
+      "distanceLy": 40.66
+    },
+    "description": "A cool red dwarf barely larger than Jupiter that hosts seven known Earth-sized planets, the most found around any single star outside the solar system.",
+    "facts": [
+      [
+        "Spectral type",
+        "M8 V ultracool dwarf"
+      ],
+      [
+        "Surface temperature",
+        "≈ 2,300 °C"
+      ],
+      [
+        "Mass",
+        "9% of the Sun"
+      ],
+      [
+        "Known planets",
+        "7"
+      ],
+      [
+        "Distance from the Sun",
+        "40.7 light-years"
+      ]
+    ],
+    "insight": "All seven known planets would fit well inside Mercury’s orbit; the outermost, TRAPPIST-1 h, circles the star in under 19 days.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/trappist-1-e/"
+  },
+  "trappist-1e": {
+    "name": "TRAPPIST-1 e",
+    "type": "Rocky exoplanet",
+    "radius": 5861,
+    "gravitationalParameter": 275830,
+    "albedo": 0.3,
+    "host": "trappist-1",
+    "lockedTo": "trappist-1",
+    "orbit": {
+      "distanceAU": 0.02925,
+      "periodDays": 6.101013,
+      "longitudeDegrees": 70
+    },
+    "map": "worlds/trappist-1e/surface.webp",
+    "detailMap": "worlds/trappist-1e/detail.webp",
+    "terrain": { "profile": "scarps", "seed": 2017, "groundColor": [150, 150, 150], "groundTint": "map", "heightmap": "trappist-1e/heightmap.png" },
+    "haze": [
+      0.05,
+      0.12,
+      0.3
+    ],
+    "atmosphere": {
+      "scale": 1.025,
+      "day": [
+        0.22,
+        0.48,
+        0.95
+      ],
+      "dusk": [
+        0.9,
+        0.52,
+        0.28
+      ],
+      "strength": 0.85,
+      "night": 0.015,
+      "sky": [
+        [
+          0.14,
+          0.26,
+          0.44
+        ],
+        [
+          0.52,
+          0.46,
+          0.36
+        ],
+        10,
+        80
+      ]
+    },
+    "beacon": [
+      0.75,
+      0.82,
+      0.92
+    ],
+    "description": "A rocky planet slightly smaller than Earth in the middle of TRAPPIST-1’s habitable zone. Its surface has never been seen; this globe illustrates one possibility, an eyeball world with open sea and bare continents where its star shines straight down, freezing into sea ice and snow toward the night side.",
+    "facts": [
+      [
+        "Radius",
+        "0.92 Earths"
+      ],
+      [
+        "Mass",
+        "0.69 Earths"
+      ],
+      [
+        "Year",
+        "6.1 Earth days"
+      ],
+      [
+        "Surface map",
+        "Illustrative — no image exists"
+      ]
+    ],
+    "insight": "TRAPPIST-1 e gets about 65% of the light Earth receives, close enough that liquid water could exist on its surface if it holds an atmosphere.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/trappist-1-e/"
+  },
+  "trappist-1f": {
+    "name": "TRAPPIST-1 f",
+    "type": "Rocky exoplanet",
+    "radius": 6658,
+    "gravitationalParameter": 414100,
+    "albedo": 0.45,
+    "host": "trappist-1",
+    "lockedTo": "trappist-1",
+    "orbit": {
+      "distanceAU": 0.03849,
+      "periodDays": 9.20754,
+      "longitudeDegrees": 300
+    },
+    "map": "worlds/trappist-1f/surface.webp",
+    "detailMap": "worlds/trappist-1f/detail.webp",
+    "terrain": { "profile": "ice-ridges", "seed": 2018, "groundColor": [150, 150, 150], "groundTint": "map", "heightmap": "trappist-1f/heightmap.png" },
+    "haze": [
+      0.1,
+      0.16,
+      0.28
+    ],
+    "atmosphere": {
+      "scale": 1.03,
+      "day": [
+        0.42,
+        0.62,
+        0.95
+      ],
+      "dusk": [
+        0.75,
+        0.58,
+        0.44
+      ],
+      "strength": 0.7,
+      "sky": [
+        [
+          0.22,
+          0.33,
+          0.47
+        ],
+        [
+          0.58,
+          0.56,
+          0.47
+        ],
+        12,
+        90
+      ]
+    },
+    "beacon": [
+      0.86,
+      0.88,
+      0.92
+    ],
+    "description": "An Earth-sized planet near the outer edge of TRAPPIST-1’s habitable zone. Its surface has never been seen; this globe illustrates a cracked ice shell, one of the forms models allow for a world this cold.",
+    "facts": [
+      [
+        "Radius",
+        "1.05 Earths"
+      ],
+      [
+        "Mass",
+        "1.04 Earths"
+      ],
+      [
+        "Year",
+        "9.2 Earth days"
+      ],
+      [
+        "Surface map",
+        "Illustrative — no image exists"
+      ]
+    ],
+    "insight": "TRAPPIST-1 f and its neighbors orbit in a chain of resonances: f completes four orbits for every three of TRAPPIST-1 g, and e completes three for every two of f.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/trappist-1-f/"
+  },
+  "hd-189733": {
+    "name": "HD 189733",
+    "type": "Orange dwarf star",
+    "radius": 560000,
+    "gravitationalParameter": 112274000000,
+    "landable": false,
+    "clearance": 8000,
+    "absoluteMagnitude": 6.19,
+    "photosphere": [1, 0.78, 0.43],
+    "activity": 0.5,
+    "beacon": [
+      1,
+      0.82,
+      0.62
+    ],
+    "sky": {
+      "rightAscension": 300.18212,
+      "declination": 22.71085,
+      "distanceLy": 64.5
+    },
+    "description": "An orange dwarf in the constellation Vulpecula, a little smaller and cooler than the Sun. A close-in giant planet crosses its face every 2.2 days.",
+    "facts": [
+      [
+        "Spectral type",
+        "K1.5 V orange dwarf"
+      ],
+      [
+        "Surface temperature",
+        "≈ 4,800 °C"
+      ],
+      [
+        "Mass",
+        "85% of the Sun"
+      ],
+      [
+        "Distance from the Sun",
+        "64.5 light-years"
+      ]
+    ],
+    "insight": "HD 189733 has a faint red dwarf companion, HD 189733 B, orbiting a few hundred AU away.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/hd-189733-b/"
+  },
+  "hd-189733b": {
+    "name": "HD 189733 b",
+    "type": "Hot Jupiter",
+    "radius": 81360,
+    "gravitationalParameter": 142270000,
+    "albedo": 0.15,
+    "landable": false,
+    "host": "hd-189733",
+    "lockedTo": "hd-189733",
+    "orbit": {
+      "distanceAU": 0.03142,
+      "periodDays": 2.21857567,
+      "longitudeDegrees": 150
+    },
+    "map": "worlds/hd-189733b/surface.webp",
+    "detailMap": "worlds/hd-189733b/detail.webp",
+    "haze": [
+      0.05,
+      0.12,
+      0.32
+    ],
+    "atmosphere": {
+      "scale": 1.015,
+      "day": [
+        0.18,
+        0.38,
+        1
+      ],
+      "dusk": [
+        0.45,
+        0.38,
+        0.9
+      ],
+      "strength": 0.6
+    },
+    "beacon": [
+      0.45,
+      0.62,
+      1
+    ],
+    "description": "A gas giant slightly larger than Jupiter that orbits its star about twelve times closer than Mercury orbits the Sun. It is one of the few exoplanets whose color has been measured: a deep cobalt blue. The cloud bands here are illustrative.",
+    "facts": [
+      [
+        "Radius",
+        "1.14 Jupiters"
+      ],
+      [
+        "Mass",
+        "1.12 Jupiters"
+      ],
+      [
+        "Year",
+        "2.2 Earth days"
+      ],
+      [
+        "Dayside temperature",
+        "≈ 930 °C"
+      ],
+      [
+        "Measured color",
+        "Deep blue (Hubble, 2013)"
+      ]
+    ],
+    "insight": "The blue color likely comes from silicate particles high in the atmosphere. In heat this extreme they may fall as glass, driven sideways by winds of thousands of kilometers per hour.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/hd-189733-b/"
+  },
+  "k2-141": {
+    "name": "K2-141",
+    "type": "Orange dwarf star",
+    "radius": 473772,
+    "gravitationalParameter": 94230000000,
+    "landable": false,
+    "clearance": 6000,
+    "absoluteMagnitude": 8.2,
+    "photosphere": [1, 0.72, 0.35],
+    "activity": 0.5,
+    "beacon": [1, 0.75, 0.55],
+    "sky": { "rightAscension": 350.91705, "declination": -1.18918, "distanceLy": 202 },
+    "description": "An active orange dwarf in Pisces, smaller and cooler than the Sun. Its innermost planet whips around it in under seven hours.",
+    "facts": [
+      ["Spectral type", "K7 V orange dwarf"],
+      ["Surface temperature", "≈ 4,300 °C"],
+      ["Mass", "71% of the Sun"],
+      ["Distance from the Sun", "202 light-years"]
+    ],
+    "insight": "K2-141 b is the shortest-period planet with a precisely measured mass: a super-Earth that completes a year every 6.7 hours.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/k2-141-b/"
+  },
+  "k2-141b": {
+    "name": "K2-141 b",
+    "type": "Lava exoplanet",
+    "radius": 9620,
+    "gravitationalParameter": 2024890,
+    "albedo": 0.15,
+    "host": "k2-141",
+    "lockedTo": "k2-141",
+    "orbitStart": false,
+    "orbit": { "distanceAU": 0.00747, "periodDays": 0.2803244, "longitudeDegrees": 40 },
+    "map": "worlds/k2-141b/surface.webp",
+    "detailMap": "worlds/k2-141b/detail.webp",
+    "terrain": { "profile": "volcanic", "seed": 2019, "groundColor": [150, 150, 150], "groundTint": "map", "heightmap": "k2-141b/heightmap.png" },
+    "haze": [0.3, 0.18, 0.1],
+    "atmosphere": {
+      "scale": 1.01,
+      "day": [0.9, 0.45, 0.2],
+      "dusk": [0.85, 0.5, 0.28],
+      "strength": 0.5
+    },
+    "beacon": [1, 0.55, 0.3],
+    "description": "An ultra-short-period super-Earth locked to its star, with a year of just 6.7 hours. Models give it a magma ocean on the day side and frozen darkness on the night side. Its surface has never been seen; this globe illustrates that lava world.",
+    "facts": [
+      ["Radius", "1.51 Earths"],
+      ["Mass", "5.1 Earths"],
+      ["Year", "6.7 hours"],
+      ["Distance from its star", "0.0075 AU"],
+      ["Surface map", "Illustrative — no image exists"]
+    ],
+    "insight": "The day side may reach 3,000 °C, hot enough to melt rock and evaporate it into the sky, while the night side falls below −200 °C. Supersonic winds carrying rock vapor to the night side could rain molten stone back — a model prediction, not yet observed.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/k2-141-b/"
+  },
+  "lhs-1140": {
+    "name": "LHS 1140",
+    "type": "Red dwarf star",
+    "radius": 148806,
+    "gravitationalParameter": 23756000000,
+    "landable": false,
+    "clearance": 1500,
+    "absoluteMagnitude": 13.3,
+    "photosphere": [1, 0.49, 0.12],
+    "activity": 0.3,
+    "beacon": [1, 0.55, 0.38],
+    "sky": { "rightAscension": 11.2472, "declination": -15.2715, "distanceLy": 48.8 },
+    "description": "A faint red dwarf in Cetus, only a fifth the width of the Sun. It hosts a temperate rocky super-Earth in its habitable zone, one of the closest such worlds known.",
+    "facts": [
+      ["Spectral type", "M4.5 V red dwarf"],
+      ["Surface temperature", "≈ 2,900 °C"],
+      ["Mass", "18% of the Sun"],
+      ["Distance from the Sun", "48.8 light-years"]
+    ],
+    "insight": "LHS 1140 b receives about 43% of the light Earth gets from the Sun, yet sits well inside the liquid-water zone of this dim star.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/lhs-1140-b/"
+  },
+  "lhs-1140b": {
+    "name": "LHS 1140 b",
+    "type": "Rocky exoplanet",
+    "radius": 11022,
+    "gravitationalParameter": 2232162,
+    "albedo": 0.3,
+    "host": "lhs-1140",
+    "lockedTo": "lhs-1140",
+    "orbit": { "distanceAU": 0.0946, "periodDays": 24.7369, "longitudeDegrees": 140 },
+    "map": "worlds/lhs-1140b/surface.webp",
+    "detailMap": "worlds/lhs-1140b/detail.webp",
+    "terrain": { "profile": "frost", "seed": 2020, "groundColor": [150, 150, 150], "groundTint": "map", "heightmap": "lhs-1140b/heightmap.png" },
+    "haze": [0.12, 0.2, 0.3],
+    "atmosphere": {
+      "scale": 1.02,
+      "day": [0.35, 0.55, 0.9],
+      "dusk": [0.9, 0.5, 0.3],
+      "strength": 0.7
+    },
+    "beacon": [0.7, 0.8, 0.9],
+    "description": "A temperate super-Earth of 1.7 Earth radii and 5.6 Earth masses orbiting inside the habitable zone of a nearby red dwarf. Its surface has never been seen; this globe illustrates the snowball model suggested by recent observations: a planet-wide ice sheet with a round open ocean about 4,000 km across where its star shines straight down.",
+    "facts": [
+      ["Radius", "1.73 Earths"],
+      ["Mass", "5.6 Earths"],
+      ["Year", "24.7 Earth days"],
+      ["Light received", "43% of Earth's"],
+      ["Surface map", "Illustrative — no image exists"]
+    ],
+    "insight": "Recent observations hint at a nitrogen atmosphere over this world, possibly with surface water — making it a test case for whether rocky planets around red dwarfs can stay temperate.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/lhs-1140-b/"
+  },
+  "k2-18": {
+    "name": "K2-18",
+    "type": "Red dwarf star",
+    "radius": 285237,
+    "gravitationalParameter": 47776000000,
+    "landable": false,
+    "clearance": 3000,
+    "absoluteMagnitude": 10.6,
+    "photosphere": [1, 0.55, 0.17],
+    "activity": 0.4,
+    "beacon": [1, 0.6, 0.42],
+    "sky": { "rightAscension": 172.5605, "declination": 7.5881, "distanceLy": 124.3 },
+    "description": "A red dwarf in Leo about a third the mass of the Sun. Its habitable-zone planet K2-18 b is a leading candidate for a Hycean world: a global ocean under a hydrogen sky.",
+    "facts": [
+      ["Spectral type", "M2.5 V red dwarf"],
+      ["Mass", "36% of the Sun"],
+      ["Known planets", "2"],
+      ["Distance from the Sun", "124 light-years"]
+    ],
+    "insight": "K2-18 b gets about as much starlight as Earth from the Sun from a star less than half the Sun's width.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/k2-18-b/"
+  },
+  "k2-18b": {
+    "name": "K2-18 b",
+    "type": "Ocean exoplanet",
+    "radius": 16628,
+    "gravitationalParameter": 3439922,
+    "albedo": 0.35,
+    "landable": false,
+    "clearance": 2,
+    "host": "k2-18",
+    "lockedTo": "k2-18",
+    "orbit": { "distanceAU": 0.1429, "periodDays": 32.94, "longitudeDegrees": 260 },
+    "map": "worlds/k2-18b/surface.webp",
+    "detailMap": "worlds/k2-18b/detail.webp",
+    "haze": [0.25, 0.4, 0.55],
+    "atmosphere": {
+      "scale": 1.03,
+      "day": [0.45, 0.62, 0.85],
+      "dusk": [0.85, 0.55, 0.45],
+      "strength": 0.7
+    },
+    "beacon": [0.6, 0.75, 0.95],
+    "description": "A sub-Neptune of 2.6 Earth radii in the habitable zone of a red dwarf. One leading model makes it a Hycean world — a planet-wide ocean beneath a hydrogen-rich atmosphere — and the Web telescope has found methane and carbon dioxide in its sky. Its surface has never been seen; this globe illustrates the ocean world, and the ship holds above the water because there is no land to touch down on.",
+    "facts": [
+      ["Radius", "2.6 Earths"],
+      ["Mass", "8.6 Earths"],
+      ["Year", "32.9 Earth days"],
+      ["Surface", "Global ocean (hypothesis)"],
+      ["Surface map", "Illustrative — no image exists"]
+    ],
+    "insight": "The Hycean idea is unconfirmed: the same measurements also fit a mini-Neptune with a thick gas envelope. Either way, there is no solid shore to land on.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/k2-18-b/"
+  },
+  "cancri-55": {
+    "name": "55 Cancri",
+    "type": "Yellow dwarf star",
+    "radius": 656000,
+    "gravitationalParameter": 120100000000,
+    "landable": false,
+    "clearance": 9000,
+    "absoluteMagnitude": 5.45,
+    "photosphere": [1, 0.79, 0.45],
+    "activity": 0.15,
+    "beacon": [1, 0.84, 0.64],
+    "sky": { "rightAscension": 133.14921, "declination": 28.33082, "distanceLy": 41.06 },
+    "description": "A Sun-like star in Cancer, slightly smaller and cooler than the Sun and just visible to the naked eye under dark skies. It holds five known planets, and a faint red dwarf companion circles the pair from about a thousand times Earth's distance from the Sun.",
+    "facts": [
+      ["Spectral type", "G8 V yellow dwarf"],
+      ["Surface temperature", "≈ 4,900 °C"],
+      ["Mass", "91% of the Sun"],
+      ["Known planets", "5"],
+      ["Distance from the Sun", "41 light-years"]
+    ],
+    "insight": "In 2015 the International Astronomical Union named the star Copernicus and its innermost planet Janssen, after the Dutch spectacle maker credited with early telescope work.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/55-cancri-e/"
+  },
+  "cancri-55e": {
+    "name": "55 Cancri e",
+    "type": "Lava exoplanet",
+    "radius": 11977,
+    "gravitationalParameter": 3184800,
+    "albedo": 0.12,
+    "host": "cancri-55",
+    "lockedTo": "cancri-55",
+    "orbitStart": false,
+    "orbit": { "distanceAU": 0.01544, "periodDays": 0.7365474, "longitudeDegrees": 120 },
+    "map": "worlds/cancri-55e/surface.webp",
+    "detailMap": "worlds/cancri-55e/detail.webp",
+    "terrain": { "profile": "volcanic", "seed": 2011, "groundColor": [150, 150, 150], "groundTint": "map", "heightmap": "cancri-55e/heightmap.png" },
+    "haze": [0.32, 0.22, 0.16],
+    "atmosphere": {
+      "scale": 1.012,
+      "day": [0.95, 0.55, 0.3],
+      "dusk": [0.8, 0.42, 0.3],
+      "strength": 0.55
+    },
+    "beacon": [1, 0.6, 0.35],
+    "description": "A super-Earth almost twice Earth's width that races around its star in under 18 hours, locked with one face in permanent daylight. Its day side is thought to be a magma ocean, and the Webb telescope's 2024 measurements point to a thick atmosphere of carbon monoxide or carbon dioxide above it. Its surface has never been seen; this globe illustrates a magma sea with dark, carbon-rich crust beyond it.",
+    "facts": [
+      ["Radius", "1.88 Earths"],
+      ["Mass", "8.0 Earths"],
+      ["Year", "17.7 hours"],
+      ["Distance from its star", "0.015 AU"],
+      ["Dayside temperature", "≈ 1,500–2,400 °C"],
+      ["Surface map", "Illustrative — no image exists"]
+    ],
+    "insight": "A 2012 study suggested so much carbon inside that part of the planet could be diamond. Later measurements of the star's carbon cast doubt on that idea, so a magma world under a rock-vapor or CO₂ sky is the current picture.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/55-cancri-e/"
+  },
+  "wasp-76": {
+    "name": "WASP-76",
+    "type": "Yellow-white dwarf star",
+    "radius": 1221600,
+    "gravitationalParameter": 193480000000,
+    "landable": false,
+    "clearance": 15000,
+    "absoluteMagnitude": 3.07,
+    "photosphere": [1, 0.87, 0.59],
+    "beacon": [1, 0.93, 0.8],
+    "sky": { "rightAscension": 26.63292, "declination": 2.70039, "distanceLy": 634 },
+    "description": "An F-type star in Pisces, about 1.5 times the Sun's mass and noticeably hotter and whiter. Its giant planet orbits so close that a year lasts less than two days.",
+    "facts": [
+      ["Spectral type", "F7 V yellow-white dwarf"],
+      ["Surface temperature", "≈ 6,050 °C"],
+      ["Mass", "1.46 Suns"],
+      ["Radius", "1.76 Suns"],
+      ["Distance from the Sun", "634 light-years"]
+    ],
+    "insight": "From WASP-76 b, the star would span about 28° of sky, more than 50 times wider than the Sun looks from Earth.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/wasp-76-b/"
+  },
+  "wasp-76b": {
+    "name": "WASP-76 b",
+    "type": "Ultra-hot Jupiter",
+    "radius": 132546,
+    "gravitationalParameter": 113260000,
+    "albedo": 0.1,
+    "landable": false,
+    "host": "wasp-76",
+    "lockedTo": "wasp-76",
+    "orbitStart": false,
+    "orbit": { "distanceAU": 0.033, "periodDays": 1.80988198, "longitudeDegrees": 300 },
+    "map": "worlds/wasp-76b/surface.webp",
+    "detailMap": "worlds/wasp-76b/detail.webp",
+    "haze": [0.4, 0.22, 0.12],
+    "atmosphere": {
+      "scale": 1.018,
+      "day": [1, 0.62, 0.32],
+      "dusk": [0.75, 0.38, 0.3],
+      "strength": 0.65
+    },
+    "beacon": [1, 0.7, 0.42],
+    "description": "A gas giant almost twice Jupiter's width but a little lighter, puffed up by a star it orbits twelve times closer than Mercury orbits the Sun. Its day side tops 2,400 °C, hot enough to vaporize iron. Winds carry that vapor to the cooler night side, where it is thought to condense and fall as iron rain. The cloud patterns here are illustrative.",
+    "facts": [
+      ["Radius", "1.85 Jupiters"],
+      ["Mass", "0.89 Jupiters"],
+      ["Year", "1.8 Earth days"],
+      ["Dayside temperature", "≈ 2,400 °C"],
+      ["Nightside temperature", "≈ 1,500 °C"],
+      ["Surface map", "Illustrative — no image exists"]
+    ],
+    "insight": "In 2020 the ESPRESSO spectrograph found iron vapor along the planet's evening edge but not its morning edge, the first sign of iron condensing — raining — on the night side of a planet.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/wasp-76-b/"
+  },
+  "sgr-a": {
+    "name": "Sagittarius A*",
+    "type": "Supermassive black hole",
+    "radius": 12690000,
+    "gravitationalParameter": 570270000000000000,
+    "landable": false,
+    "clearance": 25380000,
+    "blackHole": true,
+    "accretionDisk": {
+      "inner": 38070000,
+      "outer": 190000000
+    },
+    "beacon": [
+      1,
+      0.7,
+      0.4
+    ],
+    "sky": {
+      "rightAscension": 266.41683,
+      "declination": -29.00781,
+      "distanceLy": 26670
+    },
+    "description": "The supermassive black hole at the center of the Milky Way, about 4.3 million times the mass of the Sun. Its radius here is the event horizon; the glowing disk is a simplified illustration.",
+    "facts": [
+      [
+        "Mass",
+        "≈ 4.3 million Suns"
+      ],
+      [
+        "Event horizon diameter",
+        "≈ 25 million km"
+      ],
+      [
+        "Distance from the Sun",
+        "26,700 light-years"
+      ],
+      [
+        "First image",
+        "Event Horizon Telescope, 2022"
+      ]
+    ],
+    "insight": "Reinhard Genzel and Andrea Ghez shared the 2020 Nobel Prize in Physics for tracking stars that orbit Sagittarius A* at thousands of kilometers per second, which proved a supermassive compact object sits there.",
+    "source": "https://science.nasa.gov/universe/black-holes/"
+  }
+}

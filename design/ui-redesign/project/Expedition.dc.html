@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Expedition HUD</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#07080C}
+a{color:#ECE6D6}
+.mono{font-family:'JetBrains Mono',ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.cap{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#A39E92}
+.stars{background-image:radial-gradient(1px 1px at 12% 18%,#fff9 50%,transparent 51%),radial-gradient(1.5px 1.5px at 48% 12%,#fffb 50%,transparent 51%),radial-gradient(1px 1px at 81% 9%,#fff8 50%,transparent 51%),radial-gradient(1px 1px at 30% 30%,#fff6 50%,transparent 51%);background-size:380px 380px}
+kbd{font-family:'JetBrains Mono',monospace;font-size:12px;min-width:22px;height:22px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #4A4E5A;color:#ECE6D6;background:#151821;box-sizing:border-box}
+.ch{--c:10px;--e:#2E3240;clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c));background-image:linear-gradient(135deg,transparent calc(var(--c)*.66),var(--e) calc(var(--c)*.66) calc(var(--c)*.77),transparent 0),linear-gradient(315deg,transparent calc(var(--c)*.66),var(--e) calc(var(--c)*.66) calc(var(--c)*.77),transparent 0);background-size:var(--c) var(--c);background-position:0 0,100% 100%;background-repeat:no-repeat;background-origin:border-box}
+.plate{background-color:#0E1018F2;border:1px solid #2E3240}
+.btn{--c:8px;min-height:44px;padding:0 16px;font:600 14px 'Instrument Sans',sans-serif;display:inline-flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:background-color 100ms ease-out,transform 80ms ease-out}.btn:active{transform:translateY(1px)}
+.pri{--e:transparent;border:0;background-color:#FFB547;color:#07080C}.pri:hover{background-color:#FFC96E}
+.sec{--e:#4A4E5A;border:1px solid #4A4E5A;background-color:#0E1018;color:#ECE6D6}.sec:hover{background-color:#1A1D27}
+.tab{min-height:44px;padding:0 14px;border:0;background:transparent;color:#A39E92;font:500 14px 'Instrument Sans',sans-serif;cursor:pointer;transition:color 100ms ease-out}.tab:hover{color:#ECE6D6}
+.tab[aria-pressed="true"]{color:#ECE6D6;box-shadow:inset 0 -2px 0 #FFB547}
+:focus-visible{outline:2px solid #FFB547;outline-offset:-4px}
+</style>
+</helmet>
+<div class="stars" style="width: 1440px; height: 900px; position: relative; overflow: hidden; background-color: #07080C; color: #ECE6D6; font-family: 'Instrument Sans', system-ui, sans-serif">
+
+<div aria-hidden="true" style="position: absolute; left: -600px; top: 470px; width: 2640px; height: 1400px; border-radius: 50%; background: radial-gradient(ellipse at 50% 4%, #A9A59B 0%, #7E7A70 14%, #57544D 32%, #2A2925 60%)"></div>
+<div aria-hidden="true" style="position: absolute; left: 820px; top: 600px; width: 90px; height: 22px; border-radius: 50%; background: #3E3C36"></div>
+<div aria-hidden="true" style="position: absolute; left: 380px; top: 690px; width: 140px; height: 34px; border-radius: 50%; background: #45423B"></div>
+
+<nav aria-label="Flight navigation" class="plate ch" style="position: absolute; left: 16px; top: 16px; display: flex; align-items: center; padding: 0 6px">
+<a href="#" style="display: inline-flex; align-items: center; padding: 0 14px 0 8px; min-height: 44px; text-decoration: none; font-weight: 700; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; border-right: 1px solid #2E3240">EzUniversum</a>
+<button type="button" class="tab">Go To</button>
+<button type="button" class="tab">Encyclopedia</button>
+<button type="button" class="tab" aria-pressed="true">Expeditions</button>
+</nav>
+
+<div aria-hidden="true" style="position: absolute; left: 902px; top: 470px; display: flex; flex-direction: column; align-items: center; gap: 4px">
+<div style="padding: 4px 8px; border: 1px solid #FFB547; background: #07080CE0; display: flex; flex-direction: column; align-items: center; gap: 1px">
+<span style="font-size: 13px; font-weight: 600; color: #FFB547">Tranquility Base</span><span class="mono" style="font-size: 12px; color: #ECE6D6">1.8 km</span>
+</div>
+<svg width="20" height="70" viewBox="0 0 20 70"><path d="M10 0v58" stroke="#FFB547" stroke-width="1.5" stroke-dasharray="4 4"></path><path d="M2 56l8 12 8-12" fill="none" stroke="#FFB547" stroke-width="2"></path></svg>
+</div>
+
+<svg aria-hidden="true" width="120" height="120" viewBox="0 0 120 120" style="position: absolute; left: 660px; top: 300px">
+<path d="M34 34 h10 M34 34 v10 M86 34 h-10 M86 34 v10 M34 86 h10 M34 86 v-10 M86 86 h-10 M86 86 v-10" stroke="#ECE6D6" stroke-width="1.5" fill="none"></path>
+<rect x="58" y="58" width="4" height="4" fill="#FFB547"></rect>
+</svg>
+
+<section aria-label="Active expedition" class="plate ch" style="--e: #FFB547; position: absolute; left: 16px; top: 76px; width: 380px; padding: 14px 16px; box-sizing: border-box; border-color: #FFB54799; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline">
+<h2 style="margin: 0; font-size: 20px; font-weight: 600">Apollo 11</h2>
+<span class="cap" style="color: #FFB547">Step 1 of 2</span>
+</div>
+<p role="status" style="margin: 0; font-size: 16px; line-height: 1.45">Land within 20 km of Tranquility Base in the Sea of Tranquility.</p>
+<ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; border-top: 1px solid #2E3240">
+<li aria-current="step" style="display: flex; gap: 10px; align-items: center; min-height: 34px; border-bottom: 1px solid #2E3240; font-size: 14px; font-weight: 600"><span class="mono" style="font-size: 12px; color: #FFB547">01</span>Land at Tranquility Base</li>
+<li style="display: flex; gap: 10px; align-items: center; min-height: 34px; border-bottom: 1px solid #2E3240; font-size: 14px; color: #A39E92"><span class="mono" style="font-size: 12px">02</span>Step out and walk 60 m</li>
+</ol>
+<dl style="margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: #2E3240; border: 1px solid #2E3240">
+<div style="background: #0E1018; padding: 8px 10px"><dt class="cap">Surface distance to site</dt><dd class="mono" style="margin: 2px 0 0; font-size: 19px">1.8 <span style="font-size: 12px; color: #A39E92">km</span></dd></div>
+<div style="background: #0E1018; padding: 8px 10px"><dt class="cap">Altitude above terrain</dt><dd class="mono" style="margin: 2px 0 0; font-size: 19px">420 <span style="font-size: 12px; color: #A39E92">m</span></dd></div>
+</dl>
+<p style="margin: 0; font-size: 14px; line-height: 1.45; color: #C9C3B4">Use W to approach after lining up. Scroll to adjust cruise speed.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" class="btn pri ch">Guide to landing site</button>
+<button type="button" class="btn sec ch">Aim at site</button>
+</div>
+<button type="button" class="tab" style="align-self: flex-start; padding: 0; min-height: 32px; color: #A39E92; text-decoration: underline; text-underline-offset: 4px">End expedition</button>
+</section>
+
+<aside aria-label="History" style="position: absolute; right: 16px; top: 16px; width: 320px; padding: 12px 14px; border-left: 2px solid #FFB547; background: #07080CE0; display: flex; flex-direction: column; gap: 6px">
+<span class="cap" style="color: #FFB547">July 20, 1969</span>
+<p style="margin: 0; font-size: 14px; line-height: 1.5; color: #C9C3B4">Armstrong steered Eagle past a boulder field and set down several kilometers beyond the planned point.</p>
+</aside>
+
+<section aria-label="Speed" style="position: absolute; left: 580px; bottom: 16px; width: 280px; height: 140px">
+<svg aria-hidden="true" width="280" height="140" viewBox="0 0 280 140" style="position: absolute; inset: 0">
+<path d="M24 132 A116 116 0 0 1 256 132" fill="none" stroke="#07080CC0" stroke-width="20"></path>
+<path d="M24 132 A116 116 0 0 1 256 132" fill="none" stroke="#2E3240" stroke-width="3"></path>
+<path d="M24 132 A116 116 0 0 1 50 64" fill="none" stroke="#FFB547" stroke-width="3"></path>
+<path d="M140 10 L140 22 M58 50 L66 57 M222 50 L214 57" stroke="#A39E92" stroke-width="1.5"></path>
+</svg>
+<div class="plate ch" style="--c: 8px; position: absolute; left: 70px; right: 70px; bottom: 0; padding: 8px 0 6px; display: flex; flex-direction: column; align-items: center; gap: 2px">
+<span class="mono" style="font-size: 28px; font-weight: 500; line-height: 1">410</span>
+<span class="cap" style="color: #ECE6D6">km/h · final approach</span>
+</div>
+</section>
+
+<aside aria-label="Shortcuts for landing" class="plate ch" style="position: absolute; right: 16px; bottom: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; color: #C9C3B4">
+<span style="display: flex; gap: 6px; align-items: center"><kbd>W</kbd> Approach and descend</span>
+<span style="display: flex; gap: 6px; align-items: center"><kbd>Wheel</kbd> Cruise speed</span>
+<span style="display: flex; gap: 6px; align-items: center"><kbd>G</kbd> Step out after touchdown</span>
+<span style="display: flex; gap: 6px; align-items: center; color: #A39E92"><kbd>?</kbd> All controls</span>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

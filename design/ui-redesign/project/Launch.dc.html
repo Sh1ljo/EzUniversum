@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Launch screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#07080C}
+.cap{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#A39E92}
+.stars{background-image:radial-gradient(1px 1px at 12% 18%,#fff9 50%,transparent 51%),radial-gradient(1px 1px at 33% 72%,#fff7 50%,transparent 51%),radial-gradient(1.5px 1.5px at 48% 12%,#fffb 50%,transparent 51%),radial-gradient(1px 1px at 62% 44%,#fff6 50%,transparent 51%),radial-gradient(1px 1px at 81% 9%,#fff8 50%,transparent 51%),radial-gradient(1px 1px at 91% 63%,#fff6 50%,transparent 51%);background-size:420px 420px}
+kbd{font-family:'JetBrains Mono',monospace;font-size:12px;min-width:22px;height:22px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #4A4E5A;color:#ECE6D6;background:#151821;box-sizing:border-box}
+.ch{--c:10px;--e:#2E3240;clip-path:polygon(var(--c) 0,100% 0,100% calc(100% - var(--c)),calc(100% - var(--c)) 100%,0 100%,0 var(--c));background-image:linear-gradient(135deg,transparent calc(var(--c)*.66),var(--e) calc(var(--c)*.66) calc(var(--c)*.77),transparent 0),linear-gradient(315deg,transparent calc(var(--c)*.66),var(--e) calc(var(--c)*.66) calc(var(--c)*.77),transparent 0);background-size:var(--c) var(--c);background-position:0 0,100% 100%;background-repeat:no-repeat;background-origin:border-box}
+.opt{display:flex;align-items:center;gap:12px;min-height:54px;padding:0 14px;background-color:#0E1018F2;border:1px solid #2E3240;cursor:pointer;transition:background-color 100ms ease-out,border-color 100ms ease-out}
+.opt:hover{background-color:#151821}
+.pri{--c:8px;--e:transparent;min-height:52px;border:0;background-color:#FFB547;color:#07080C;font:600 16px 'Instrument Sans',sans-serif;display:flex;align-items:center;justify-content:center;gap:12px;cursor:pointer;transition:background-color 100ms ease-out,transform 80ms ease-out}
+.pri:hover{background-color:#FFC96E}.pri:active{transform:translateY(1px)}
+.pri kbd{background:transparent;border-color:#07080C66;color:#07080C}
+:focus-visible{outline:2px solid #FFB547;outline-offset:-4px}
+</style>
+</helmet>
+<div class="stars" style="width: 1440px; height: 900px; position: relative; overflow: hidden; background-color: #07080C; color: #ECE6D6; font-family: 'Instrument Sans', system-ui, sans-serif">
+
+<div aria-hidden="true" style="position: absolute; width: 1100px; height: 1100px; left: 720px; top: 120px; border-radius: 50%; background: radial-gradient(circle at 30% 32%, #E9D3A8 0%, #C9A56B 22%, #8E6A3F 48%, #3B2A1A 70%, #0B0906 84%)"></div>
+<div aria-hidden="true" style="position: absolute; left: 520px; top: 520px; width: 1500px; height: 260px; border-radius: 50%; border: 18px solid #D8C39A55; transform: rotate(-14deg)"></div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(90deg, #07080CF5 0%, #07080CD9 30%, #07080C33 55%, #07080C00 70%)"></div>
+
+<section style="position: absolute; left: 104px; top: 160px; width: 440px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<p class="cap" style="margin: 0; color: #FFB547">Solar system flight · real scale</p>
+<h1 style="margin: 0; font-size: 72px; line-height: .95; font-weight: 600; letter-spacing: -0.03em">EzUniversum</h1>
+<p style="margin: 0; font-size: 18px; line-height: 1.5; color: #C9C3B4">Fly to the Sun, every planet, and 21 moons, where they are in their orbits today.</p>
+</div>
+
+<fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 6px">
+<legend class="cap" style="padding: 0; margin-bottom: 8px">Start location</legend>
+<label class="opt ch" style="--e: #FFB547; border-color: #FFB547">
+<input type="radio" name="start" checked style="accent-color: #FFB547; width: 18px; height: 18px; margin: 0">
+<span style="display: flex; flex-direction: column; gap: 1px; flex: 1"><span style="font-size: 16px; font-weight: 600">Docked at the ISS</span><span style="font-size: 13px; color: #A39E92">Undock, then fly. Best first flight.</span></span>
+</label>
+<label class="opt ch">
+<input type="radio" name="start" style="accent-color: #FFB547; width: 18px; height: 18px; margin: 0">
+<span style="display: flex; flex-direction: column; gap: 1px; flex: 1"><span style="font-size: 16px; font-weight: 600">Earth orbit</span><span style="font-size: 13px; color: #A39E92">Free flight above the day side.</span></span>
+</label>
+<label class="opt ch">
+<input type="radio" name="start" style="accent-color: #FFB547; width: 18px; height: 18px; margin: 0">
+<span style="display: flex; flex-direction: column; gap: 1px; flex: 1"><span style="font-size: 16px; font-weight: 600">Another world</span><span style="font-size: 13px; color: #A39E92">Mars, Saturn, Titan and every other stop</span></span>
+</label>
+</fieldset>
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<button type="button" class="pri ch">Start flight <kbd>Enter</kbd></button>
+<p style="margin: 0; display: flex; gap: 16px; align-items: center; font-size: 14px; color: #A39E92"><span style="display: inline-flex; gap: 4px; align-items: center"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>&#160;fly</span><span>Drag to steer</span></p>
+</div>
+</section>
+
+<aside aria-label="Now showing" style="position: absolute; right: 96px; bottom: 80px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; text-align: right">
+<p class="cap" style="margin: 0; color: #ECE6D6">06 / 08</p>
+<p style="margin: 0; font-size: 52px; font-weight: 600; letter-spacing: -0.02em; line-height: 1">Saturn</p>
+<p style="margin: 0; font-size: 15px; color: #ECE6D6">Gas giant · 1.43 billion km from the Sun</p>
+<svg width="300" height="12" viewBox="0 0 300 12" aria-hidden="true">
+<line x1="0" y1="6" x2="300" y2="6" stroke="#ECE6D640"></line>
+<line x1="0" y1="6" x2="214" y2="6" stroke="#FFB547" stroke-width="2"></line>
+<rect x="0" y="3" width="6" height="6" fill="#ECE6D6"></rect><rect x="42" y="3" width="6" height="6" fill="#ECE6D6"></rect><rect x="84" y="3" width="6" height="6" fill="#ECE6D6"></rect><rect x="126" y="3" width="6" height="6" fill="#ECE6D6"></rect><rect x="168" y="3" width="6" height="6" fill="#ECE6D6"></rect>
+<rect x="208" y="0" width="12" height="12" fill="#FFB547"></rect>
+<rect x="252" y="3" width="6" height="6" fill="#ECE6D660"></rect><rect x="294" y="3" width="6" height="6" fill="#ECE6D660"></rect>
+</svg>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

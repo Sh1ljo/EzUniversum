@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07080c">
+  <meta name="description" content="Fly above Earth and explore the Sun, every planet, and their major moons at real scale in a 3D space flight simulator.">
+  <title>EzUniversum — Solar System</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main class="sim preparing" id="sim">
+    <div id="viewport" role="region" aria-label="Interactive space view" tabindex="-1"></div>
+    <div class="vignette" aria-hidden="true"></div>
+    <div class="showcase-fade" aria-hidden="true"></div>
+    <div class="menu-scrim" aria-hidden="true"></div>
+    <section class="launch" id="launch" aria-labelledby="launch-title">
+      <p class="launch-eyebrow">Solar system flight simulator</p>
+      <h1 id="launch-title">Ez<span>Universum</span></h1>
+      <p class="launch-tagline">Fly to the Sun, every planet, and their major moons at real scale.</p>
+      <div class="launch-site">
+        <span id="launch-site-label">Start location</span>
+        <select id="launch-site" aria-hidden="true" tabindex="-1" hidden disabled>
+          <option value="iss">International Space Station</option>
+          <option value="earth">Earth orbit</option>
+        </select>
+        <div class="dropdown" id="launch-site-dropdown">
+          <button type="button" class="dropdown-button chamfer" id="launch-site-button" aria-haspopup="listbox" aria-expanded="false" aria-controls="launch-site-list" aria-labelledby="launch-site-label launch-site-button" disabled></button>
+          <ul class="dropdown-list" id="launch-site-list" role="listbox" tabindex="-1" aria-labelledby="launch-site-label" hidden></ul>
+        </div>
+      </div>
+      <button type="button" class="primary-button launch-start" id="start" disabled><i class="play-icon" aria-hidden="true"></i><span>Start flight</span></button>
+      <p class="launch-hint">Hold <kbd>WASD</kbd> to fly <span aria-hidden="true">·</span> Drag to steer</p>
+      <p id="loading" class="launch-status" role="status">Preparing the 3D view…</p>
+      <noscript><p>Enable JavaScript to run the simulator.</p></noscript>
+    </section>
+    <aside class="showcase" aria-hidden="true">
+      <p class="showcase-count"><span id="showcase-index">01</span><span class="showcase-divider"></span><span id="showcase-total">08</span></p>
+      <p class="showcase-name" id="showcase-name"></p>
+      <p class="showcase-type" id="showcase-type"></p>
+      <div class="showcase-progress" id="showcase-progress"></div>
+    </aside>
+    <div class="loader" id="loader" aria-hidden="true">
+      <div class="loader-orbit">
+        <div class="loader-swirl"><i class="loader-dust outer"></i><i class="loader-dust middle"></i><i class="loader-dust ring"></i></div>
+        <svg class="loader-ring" viewBox="-180 -180 360 360">
+          <defs>
+            <radialGradient id="loader-planet-glow">
+              <stop offset="25%" stop-color="#ffb547" stop-opacity=".7"/>
+              <stop offset="100%" stop-color="#ffb547" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <ellipse class="loader-track" rx="150" ry="54"/>
+          <g class="loader-trail" stroke-dasharray="0 1000">
+            <ellipse class="loader-glow" rx="150" ry="54"/>
+            <ellipse class="loader-fill" rx="150" ry="54"/>
+          </g>
+          <g class="loader-planet" transform="translate(150 0) scale(.4)">
+            <circle r="16" fill="url(#loader-planet-glow)"/>
+            <circle r="5" fill="#ece6d6"/>
+          </g>
+        </svg>
+      </div>
+      <div class="loader-text">
+        <p class="loader-title">EzUniversum</p>
+        <p class="loader-caption"><span class="loader-stage">Loading the 3D engine</span><span class="loader-percent">0%</span></p>
+      </div>
+    </div>
+    <nav class="flight-nav" id="flight-nav" aria-label="Flight navigation">
+      <div class="nav-bar panel">
+        <a class="brand" href="./">EzUniversum</a>
+        <button type="button" class="nav-button" id="search-toggle" aria-expanded="false" aria-controls="search-panel">Go To</button>
+        <button type="button" class="nav-button" id="info-toggle" aria-expanded="false" aria-controls="guide">Encyclopedia</button>
+        <button type="button" class="nav-button" id="expedition-toggle" aria-expanded="false" aria-controls="expedition-panel">Expeditions</button>
+      </div>
+      <div class="nav-tools panel">
+        <button type="button" class="nav-button camera-toggle" id="camera-toggle" aria-label="Switch to cockpit view">Ship view</button>
+        <button type="button" class="nav-button" id="help" aria-label="Flight controls">Controls</button>
+        <button type="button" class="nav-button fullscreen" id="fullscreen" aria-label="Enter fullscreen">Fullscreen</button>
+      </div>
+      <form class="nav-panel panel search-panel" id="search-panel" role="search" aria-label="Search destinations" hidden>
+        <label for="destination-query">Choose a destination</label>
+        <input type="search" id="destination-query" placeholder="Mars, Titan, Europa…" autocomplete="off" spellcheck="false">
+        <div class="search-results"></div>
+        <p class="search-empty" id="search-empty" role="status" hidden>No matching destinations.</p>
+      </form>
+
+      <aside class="nav-panel guide panel" id="guide" aria-label="Encyclopedia" hidden>
+        <div class="guide-top">
+          <input type="search" id="encyclopedia-query" placeholder="Search planets, moons, facts…" aria-label="Search encyclopedia" aria-controls="catalog" autocomplete="off" spellcheck="false">
+          <button type="button" id="guide-close" class="icon-button close-button" aria-label="Close encyclopedia">×</button>
+        </div>
+        <div class="nearest-bar" id="nearest-bar">
+          <div class="nearest-readout">
+            <span class="nearest-label">Nearest to you</span>
+            <span class="nearest-value"><strong id="nearest-name">Earth</strong><span class="nearest-range" id="nearest-range"></span></span>
+          </div>
+          <button type="button" class="text-button nearest-follow" id="follow-nearest" hidden>Follow nearest</button>
+        </div>
+        <section class="guide-browse" id="guide-browse" aria-label="All bodies" hidden>
+          <div class="catalog-filters" id="catalog-filters" role="group" aria-label="Show"></div>
+          <div class="catalog" id="catalog"></div>
+          <p class="search-empty" id="encyclopedia-empty" role="status" hidden>No matching encyclopedia entries.</p>
+        </section>
+        <div class="guide-body" id="guide-body">
+          <div class="guide-nav">
+            <button type="button" class="back-button" id="guide-back"><span aria-hidden="true">‹</span> All bodies <span class="back-count" id="guide-count"></span></button>
+            <div class="guide-pager">
+              <button type="button" class="icon-button" id="prev-body" aria-label="Previous body">‹</button>
+              <button type="button" class="icon-button" id="next-body" aria-label="Next body">›</button>
+            </div>
+          </div>
+          <p class="match-note" id="encyclopedia-match" role="status" hidden></p>
+          <div class="guide-header">
+            <span class="planet-icon earth" id="body-icon" aria-hidden="true"></span>
+            <div class="guide-title">
+              <span id="body-type" class="body-type">Terrestrial planet</span>
+              <h2 id="body-name" tabindex="-1">Earth</h2>
+            </div>
+          </div>
+          <nav class="body-family" id="body-family" aria-labelledby="family-label" hidden>
+            <span class="section-label" id="family-label"></span>
+            <div class="family-chips" id="family-chips"></div>
+          </nav>
+          <div class="guide-tabs" role="tablist" aria-label="Encyclopedia sections">
+            <button type="button" class="tab-button" role="tab" id="tab-btn-overview" aria-selected="true" aria-controls="tab-overview" data-tab="overview">Overview</button>
+            <button type="button" class="tab-button" role="tab" id="tab-btn-compare" aria-selected="false" aria-controls="tab-compare" data-tab="compare">Size</button>
+            <button type="button" class="tab-button" role="tab" id="tab-btn-data" aria-selected="false" aria-controls="tab-data" data-tab="data">All Data</button>
+            <button type="button" class="tab-button" role="tab" id="tab-btn-facts" aria-selected="false" aria-controls="tab-facts" data-tab="facts">Fun Facts</button>
+          </div>
+          <section class="tab-panel" id="tab-overview" role="tabpanel" aria-labelledby="tab-btn-overview">
+            <p id="body-description">Our home planet. Liquid oceans cover about 71% of its surface, and a nitrogen-oxygen atmosphere protects the life below.</p>
+            <dl id="body-highlights" class="stat-grid"></dl>
+            <dl class="live-stats" id="body-live">
+              <div><dt>Distance from you</dt><dd id="body-distance">—</dd></div>
+              <div><dt title="Time for light to travel from the ship to the surface">Light time</dt><dd id="body-light-time">—</dd></div>
+            </dl>
+            <div class="insight-card">
+              <div class="insight-head">
+                <span class="insight-label">Did you know?</span>
+                <span id="fact-counter" class="fact-counter">1 / 4</span>
+                <button type="button" class="fact-next" id="next-fact">Another fact</button>
+              </div>
+              <p class="insight" id="body-insight">Sunlight takes about 8 minutes and 19 seconds to travel from the Sun to Earth.</p>
+            </div>
+            <section class="body-missions" id="body-missions" hidden>
+              <h3 class="section-label">Expeditions here</h3>
+              <div class="mission-list" id="body-mission-list"></div>
+            </section>
+          </section>
+          <section class="tab-panel" id="tab-compare" role="tabpanel" aria-labelledby="tab-btn-compare" hidden>
+            <div class="compare-stage" id="compare-stage"></div>
+            <p class="compare-note" id="compare-note"></p>
+            <dl class="facts" id="compare-rows"></dl>
+          </section>
+          <section class="tab-panel" id="tab-data" role="tabpanel" aria-labelledby="tab-btn-data" hidden>
+            <div id="body-data" class="data-groups"></div>
+          </section>
+          <section class="tab-panel" id="tab-facts" role="tabpanel" aria-labelledby="tab-btn-facts" hidden>
+            <p id="body-compare" class="compare-strip"></p>
+            <ul id="body-fun-facts" class="fun-facts-list"></ul>
+          </section>
+          <div class="guide-footer">
+            <button type="button" class="primary-button guide-fly" id="guide-fly">Fly here</button>
+            <a id="body-source" class="secondary-button" href="https://science.nasa.gov/earth/facts/" target="_blank" rel="noopener noreferrer" aria-label="NASA Earth facts, opens in a new tab">NASA facts</a>
+          </div>
+        </div>
+      </aside>
+
+      <aside class="nav-panel expedition-panel panel" id="expedition-panel" aria-labelledby="expedition-heading" hidden>
+        <h2 id="expedition-heading" tabindex="-1">Expeditions</h2>
+        <div class="search-results" id="expedition-list"></div>
+        <section class="expedition-brief" aria-labelledby="expedition-title">
+          <h3 id="expedition-title"></h3>
+          <p id="expedition-summary"></p>
+          <ol id="expedition-steps"></ol>
+          <p id="expedition-status" role="status"></p>
+          <div class="expedition-actions">
+            <button type="button" class="primary-button" id="expedition-action">Start expedition</button>
+            <button type="button" class="text-button" id="expedition-stop" hidden>End expedition</button>
+          </div>
+        </section>
+      </aside>
+    </nav>
+
+    <div class="reticle" id="reticle" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b></div>
+    <div class="target-tag" id="target-tag" hidden><i aria-hidden="true"></i><span></span></div>
+    <div class="target-tag expedition-marker" id="expedition-marker" aria-hidden="true" hidden><i></i><span></span></div>
+    <div class="target-tag docking-marker" id="docking-marker" aria-hidden="true" hidden><i></i><span></span></div>
+    <section class="expedition-hud panel" id="expedition-hud" aria-label="Active expedition" hidden>
+      <p class="expedition-hud-heading" id="expedition-hud-heading"></p>
+      <p id="expedition-objective" role="status"></p>
+      <div class="expedition-walk-progress" id="expedition-walk-progress" hidden>
+        <p id="expedition-walk-distance"></p>
+        <progress id="expedition-walk-bar" aria-label="Distance walked"></progress>
+      </div>
+      <dl class="expedition-site-progress" id="expedition-site-progress" hidden>
+        <div><dt>Surface distance to site</dt><dd id="expedition-site-distance"></dd></div>
+        <div><dt>Altitude above terrain</dt><dd id="expedition-altitude"></dd></div>
+      </dl>
+      <p class="expedition-hint" id="expedition-hint"></p>
+      <div class="expedition-hud-actions">
+        <button type="button" class="expedition-hud-action" id="expedition-hud-action" hidden></button>
+        <button type="button" class="expedition-hud-action secondary" id="expedition-aim" hidden></button>
+      </div>
+    </section>
+    <output id="speed-readout" class="speed-readout" aria-label="Cruise speed">
+      <svg class="speed-arc" viewBox="0 0 200 100" aria-hidden="true">
+        <path class="speed-arc-track" d="M14 96 A86 86 0 0 1 186 96"/>
+        <path class="speed-arc-fill" id="speed-arc-fill" d="M14 96 A86 86 0 0 1 186 96" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+      </svg>
+      <span class="speed-value panel" id="speed-value"></span>
+    </output>
+    <section class="docking-hud panel" id="docking-hud" aria-label="ISS docking" hidden>
+      <p class="docking-title">ISS docking</p>
+      <ol class="docking-steps" id="docking-steps" aria-label="Docking sequence">
+        <li>Approach</li>
+        <li>Line up</li>
+        <li>Close in</li>
+        <li>Latch</li>
+        <li>Docked</li>
+      </ol>
+      <p class="docking-hint" id="docking-hint" role="status"></p>
+      <dl class="docking-readouts" id="docking-readouts" hidden>
+        <div><dt>Target</dt><dd id="docking-target"></dd></div>
+        <div><dt>Range</dt><dd id="docking-range"></dd></div>
+        <div><dt>Relative speed</dt><dd id="docking-speed"></dd></div>
+      </dl>
+      <div class="docking-actions">
+        <button type="button" class="primary-button" id="docking-action" aria-keyshortcuts="F" hidden><span id="docking-action-label"></span><kbd>F</kbd></button>
+        <button type="button" class="secondary-button" id="docking-skip" aria-keyshortcuts="X" hidden>Skip sequence<kbd>X</kbd></button>
+        <button type="button" class="secondary-button" id="docking-view" aria-keyshortcuts="B" hidden><span id="docking-view-label"></span><kbd>B</kbd></button>
+      </div>
+    </section>
+    <div class="bottom-hud">
+      <section class="flight-info panel" aria-label="Flight info">
+        <div class="flight-status" id="flight-status" role="status"></div>
+        <dl class="telemetry">
+          <div><dt>Altitude</dt><dd id="telemetry-altitude"></dd></div>
+          <div><dt>Nearest</dt><dd id="telemetry-nearest"></dd></div>
+          <div><dt>Gravity</dt><dd id="telemetry-gravity"></dd></div>
+        </dl>
+      </section>
+      <div class="flight-hud">
+        <div class="course-controls" id="course-controls" hidden>
+          <button type="button" class="primary-button course-button" id="course-button" hidden>Go To</button>
+          <progress class="course-progress" id="course-progress" max="100" value="0" aria-label="Journey progress" hidden></progress>
+        </div>
+      </div>
+      <aside class="key-legend" aria-label="Flight shortcuts">
+        <dl>
+          <div><dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Thrust</dd></div>
+          <div><dt><kbd>Q</kbd><kbd>E</kbd></dt><dd>Roll</dd></div>
+          <div><dt>Wheel</dt><dd>Speed</dd></div>
+          <div><dt><kbd>V</kbd></dt><dd>View</dd></div>
+        </dl>
+      </aside>
+    </div>
+
+    <dialog id="dialog" class="panel" aria-labelledby="dialog-title">
+      <div class="dialog-top"><h2 id="dialog-title">Flight controls</h2><form method="dialog"><button class="icon-button close-button" aria-label="Close dialog">×</button></form></div>
+      <div id="controls-content">
+        <dl class="facts controls-list">
+          <div><dt>Fly forward</dt><dd>Hold <kbd>W</kbd></dd></div>
+          <div><dt>Fly backward</dt><dd>Hold <kbd>S</kbd></dd></div>
+          <div><dt>Move left / right</dt><dd>Hold <kbd>A</kbd> / <kbd>D</kbd></dd></div>
+          <div><dt>Steer</dt><dd>Click and drag</dd></div>
+          <div><dt>Fire roll thrusters</dt><dd>Hold <kbd>Q</kbd> / <kbd>E</kbd></dd></div>
+          <div><dt>Increase / decrease speed</dt><dd>Wheel up / down</dd></div>
+          <div><dt>Camera</dt><dd><kbd>V</kbd></dd></div>
+          <div><dt>Encyclopedia</dt><dd><kbd>I</kbd></dd></div>
+          <div><dt>Land and lift off</dt><dd>Within 5 km of the ground, thrust holds your altitude, so you can fly low without landing. To land, point the nose at least 20° below the horizon and hold <kbd>W</kbd>, or release thrust and let gravity take you down. Close to the surface, sideways drift settles and the planet holds still beneath you. The ship slows on final approach. After touchdown, release thrust, then hold <kbd>W</kbd> to rise clear of the surface and fly forward.</dd></div>
+          <div><dt>Explore on foot</dt><dd>Press <kbd>G</kbd> when the landing display shows “G to walk”. Walk with <kbd>WASD</kbd>, hold <kbd>Shift</kbd> to sprint, drag to look, and press <kbd>Space</kbd> to jump. Weaker gravity gives you a higher, longer jump. Press <kbd>G</kbd> to return to your ship.</dd></div>
+          <div><dt>Return to Earth orbit</dt><dd><kbd>R</kbd></dd></div>
+        </dl>
+        <p>Drag the view while docked to orbit the Pathfinder. Press F or choose Undock to release the collar, lift on the maneuvering jets, and fly clear. Press X or choose Skip sequence to finish docking or undocking immediately. R returns you to your chosen start.</p>
+        <p>Press F or choose Auto-dock when ready to dock. The ship lines itself up and docks. If you approach the ISS manually, follow the green arrow and release thrust to slow down. Press B to switch between rear and forward views.</p>
+        <p>Hold a movement key to thrust and release it to brake engine-driven motion. Under thrust inside an atmosphere, your path drifts gently toward the surface while the nose follows your steering. Scroll over the flight view to set cruise speed up to a trillion times light speed, fast enough to leave the galaxy in seconds, or one step further for Auto, which picks a speed from your distance to the nearest planet or moon and builds up gradually as you leave it. Cruise speed is your top speed: when your path leads straight into a planet or moon, the ship automatically slows so it would take about one second to reach the surface, then lets you speed up again once the path ahead is clear. Any path that misses every body keeps full speed. The ship slows and levels out on final approach. Touchdown resets cruise speed to 1,000 km/h for departure.</p>
+        <p>Choose a destination under Go To, then press its button at the bottom of the screen. The ship banks around bodies in its path and may swing toward the sunlit side before arrival. Planet and moon arrivals reset cruise speed to 1,000 km/h. Select the ISS under Earth to rendezvous and make Auto-dock available as soon as you arrive.</p>
+        <p>You can land on Mercury, Venus, Earth, Mars, Ceres, Pluto, and every listed moon. The giant planets hold you above their clouds.</p>
+        <p>Choose Expeditions for guided missions. Dawn at Ceres leads to a fictional touchdown in Occator Crater. Guidance stops above the site, then the tracker tells you when to hold W to finish the pass or landing. Use the guidance button to line up for the next step or retry an approach. On foot, walking, sprinting, and moving during jumps all count toward your distance.</p>
+        <button type="button" class="text-button" id="about">Simulation &amp; credits</button>
+      </div>
+      <div id="about-content" hidden>
+        <p>The Sun, every planet, and their major moons pull on your ship. Planets and moons sit where they are in their orbits on the day you start, and their centers stay fixed during flight. Moon positions come from <a href="https://ssd.jpl.nasa.gov/horizons/" target="_blank" rel="noopener noreferrer">JPL Horizons</a>. Gravity follows the inverse-square law using <a href="https://ssd.jpl.nasa.gov/astro_par.html" target="_blank" rel="noopener noreferrer">NASA/JPL gravitational parameters</a>. Manual flight uses three times the calculated gravity so you can feel it on shorter flights. Near Sagittarius A*, the black hole at the center of the galaxy, the pull follows the Paczyński–Wiita approximation of general relativity: it grows much faster than inverse-square close to the event horizon, so no orbit is stable within three Schwarzschild radii, and the hole bends the light of everything behind it.</p>
+        <p>Light travels at about <strong>299,792 km/s</strong>. The simulator allows fictional cruise speeds up to <strong>a trillion c</strong>, about 31,700 light-years per second, so you can fly out of the Milky Way and back.</p>
+        <p>Earth imagery from NASA’s Blue Marble and Black Marble. The Moon’s color and elevation maps come from NASA’s Scientific Visualization Studio. Planet positions use <a href="https://ssd.jpl.nasa.gov/planets/approx_pos.html" target="_blank" rel="noopener noreferrer">JPL orbital elements</a>.</p>
+        <p>Planet, Saturn ring, and Earth cloud imagery from <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener noreferrer">Solar System Scope</a>, based on NASA mission data, under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>, with the clouds packed for the Three.js Earth example and used as a cloud-density map.</p>
+        <p>Elevation grids for Mars, the Moon, Venus, Mercury, and Pluto come from the <a href="https://www.generic-mapping-tools.org/remote-datasets/" target="_blank" rel="noopener noreferrer">GMT planetary relief collection</a>. On Pluto, generated terrain fills the gaps in New Horizons coverage. The remaining moons use generated elevations beneath their orbital imagery.</p>
+        <p>Ceres uses NASA’s Dawn Framing Camera <a href="https://dawngis.dlr.de/data/Ceres/mosaic_ceres.php" target="_blank" rel="noopener noreferrer">clear-filter mosaic</a> and <a href="https://dawngis.dlr.de/data/Ceres/dtm_ceres.php" target="_blank" rel="noopener noreferrer">stereo terrain model</a> from NASA/JPL-Caltech/UCLA/MPS/DLR/IDA. Areas without imagery blend into an approximate grayscale tone.</p>
+        <p>Moon maps from NASA, JPL-Caltech, USGS Astrogeology, the Space Science Institute, and the Lunar and Planetary Institute combine Viking, Voyager, Galileo, and Cassini images. Ganymede shows Galileo and Voyager color. Titan uses Cassini’s near-infrared surface map beneath its haze. On Deimos, the five Uranian moons, and Triton, photographed terrain blends into approximations where coverage ends.</p>
+        <p>Pluto and Charon use <a href="https://science.nasa.gov/resource/pluto-global-color-map/" target="_blank" rel="noopener noreferrer">NASA’s Pluto color mosaic</a> and the <a href="https://astrogeology.usgs.gov/search/map/charon_new_horizons_lorri_mvic_global_mosaic_300m" target="_blank" rel="noopener noreferrer">USGS Charon mosaic</a> from New Horizons observations. The unobserved south is approximated.</p>
+        <button type="button" class="text-button" id="back-to-controls">Flight controls</button>
+      </div>
+    </dialog>
+  </main>
+  <script defer src="./loader.js"></script>
+  <script defer src="./launch.js"></script>
+</body>
+</html>

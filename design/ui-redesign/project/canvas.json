@@ -1,0 +1,83 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Flight.dc.html": {
+      "h": 900,
+      "title": "Flight HUD",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "Launch.dc.html": {
+      "h": 900,
+      "title": "Launch",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "h": 2240,
+      "title": "Orrery — system",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Mobile.dc.html": {
+      "h": 844,
+      "title": "Flight — phone",
+      "w": 390,
+      "x": 3040,
+      "y": 1020
+    },
+    "Navigator.dc.html": {
+      "h": 900,
+      "title": "Go To + Encyclopedia",
+      "w": 1440,
+      "x": 1520,
+      "y": 1020
+    },
+    "Docking.dc.html": {
+      "h": 900,
+      "title": "ISS docking",
+      "w": 1440,
+      "x": 1520,
+      "y": 2040
+    },
+    "Expedition.dc.html": {
+      "h": 900,
+      "title": "Expedition — Apollo 11",
+      "w": 1440,
+      "x": 3040,
+      "y": 2040
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-10T12:00:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "notes": {
+    "speedNote": {
+      "x": 4560,
+      "y": 0,
+      "w": 320,
+      "text": "Flight HUD rule: in free flight only flight info (bottom left), nav and tiny key hints stay. The speed arc appears in the centre only while the mouse wheel changes cruise speed, the arc moves with the wheel, and it fades out 1.5 s after the last change.",
+      "fill": "orange"
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Launch.dc.html",
+    "Flight.dc.html",
+    "Navigator.dc.html",
+    "Mobile.dc.html",
+    "Docking.dc.html",
+    "Expedition.dc.html"
+  ],
+  "pages": [],
+  "title": "EzUniversum UI redesign"
+}

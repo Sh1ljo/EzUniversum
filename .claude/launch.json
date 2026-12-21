@@ -1,0 +1,8 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "ezuniversum", "runtimeExecutable": "node", "runtimeArgs": ["ezuniversum/serve.mjs"], "port": 4173 },
+    { "name": "ezuniversum-alt", "runtimeExecutable": "node", "runtimeArgs": ["ezuniversum/serve.mjs"], "port": 4174, "env": { "EZUNIVERSUM_PORT": "4174" } },
+    { "name": "ezuniversum-loader", "runtimeExecutable": "node", "runtimeArgs": ["ezuniversum/serve.mjs"], "port": 4175, "env": { "EZUNIVERSUM_PORT": "4175" } }
+  ]
+}

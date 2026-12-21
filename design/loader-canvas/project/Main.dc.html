@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EzUniversum loader</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;background:#070a10}
+a{color:#7ee0f6}a:hover{color:#b6f5ff}
+</style>
+</helmet>
+<div style="position: relative; width: 100%; height: 100vh; min-height: 560px; overflow: hidden; background: #070a10; color: #edf3fa; font-family: 'Segoe UI', system-ui, sans-serif">
+<canvas ref="{{setCanvas}}" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%; display: block"></canvas>
+<div style="position: absolute; left: 0; right: 0; bottom: 13%; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 0 24px; opacity: {{textOpacity}}; transition: opacity .6s ease">
+<h1 style="margin: 0; font-size: 28px; font-weight: 600; letter-spacing: .42em; text-indent: .42em; text-transform: uppercase; text-align: center">EzUniversum</h1>
+<p role="status" style="margin: 0; display: flex; gap: 14px; align-items: baseline; font-size: 13px; color: #9eacc2; letter-spacing: .06em">
+<span>{{stage}}</span>
+<span style="font-family: 'Cascadia Mono', Consolas, monospace; color: {{accent}}; min-width: 4ch; text-align: right">{{pctLabel}}</span>
+</p>
+</div>
+<sc-if value="{{noGL}}" hint-placeholder-val="{{ false }}">
+<p style="position: absolute; top: 24px; left: 0; right: 0; margin: 0; text-align: center; font-size: 13px; color: #9eacc2">WebGL 2 is unavailable in this browser.</p>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#7ee0f6","options":["#7ee0f6","#f5b65a","#b49cff"]},"particles":{"editor":"range","default":2400,"min":600,"max":6000,"step":100},"loop":{"editor":"boolean","default":true},"$preview":{"width":1280,"height":720}}'>
+const VS = `#version 300 es
+in vec4 aSeed;
+uniform float uTime, uProgress, uDpr, uOut;
+uniform vec2 uScale;
+out float vAlpha;
+out float vHot;
+const float R = 0.62;
+void main() {
+  float planet = step(1.5, aSeed.w);
+  float t = smoothstep(aSeed.z - 0.22, aSeed.z, uProgress);
+  float r0 = 0.78 + aSeed.y * 1.4;
+  float ang = aSeed.x + uTime * mix(0.04 + 0.09 / r0, 0.55, t) - (1.0 - t) * r0 * 2.4;
+  float r = mix(r0, R + (aSeed.y - 0.5) * 0.035, t);
+  float size = uDpr * mix(1.0 + aSeed.w * 1.6, 1.6 + aSeed.w * 1.6, t);
+  float twinkle = 0.75 + 0.25 * sin(uTime * 2.0 + aSeed.x * 13.0);
+  float front = 0.6 - 0.4 * sin(ang);
+  vAlpha = mix(0.32 * twinkle, 0.95 * front, t) * (1.0 - uOut);
+  vHot = t;
+  if (planet > 0.5) {
+    float show = smoothstep(0.96, 1.0, uProgress);
+    ang = uTime * 0.55 + 0.6;
+    r = R;
+    size = uDpr * 18.0 * show;
+    vAlpha = show * (1.0 - uOut);
+    vHot = 2.0;
+  }
+  vec2 p = vec2(cos(ang), sin(ang) * 0.36) * r;
+  float c = cos(0.663), s = sin(0.663);
+  p = vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+  gl_Position = vec4(p * uScale + vec2(0.0, 0.12), 0.0, 1.0);
+  gl_PointSize = size;
+}`;
+const FS = `#version 300 es
+precision mediump float;
+in float vAlpha;
+in float vHot;
+uniform vec3 uAccent;
+out vec4 outColor;
+void main() {
+  vec2 d = gl_PointCoord - 0.5;
+  float a = smoothstep(0.25, 0.0, dot(d, d));
+  vec3 col = mix(vec3(0.44, 0.53, 0.72), uAccent, clamp(vHot, 0.0, 1.0));
+  col = mix(col, vec3(1.0), clamp(vHot - 1.0, 0.0, 1.0) * a);
+  outColor = vec4(col * a * vAlpha, 1.0);
+}`;
+const STAGES = [[30, 'Loading textures'], [60, 'Building the Pathfinder'], [90, 'Compiling shaders'], [100, 'Preparing orbit']];
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { pct: 0, out: false, noGL: false };
+    this.setCanvas = (el) => { this.canvas = el; };
+    this.frame = this.frame.bind(this);
+  }
+  componentDidMount() { this.start(); }
+  componentWillUnmount() {
+    cancelAnimationFrame(this.raf);
+    if (this.ro) this.ro.disconnect();
+    if (this.gl) this.gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+  componentDidUpdate(prev) {
+    if (this.gl && prev.particles !== this.props.particles) this.upload();
+  }
+  start() {
+    const gl = this.canvas && this.canvas.getContext('webgl2', { antialias: false, alpha: false, depth: false, powerPreference: 'low-power' });
+    if (!gl) { this.setState({ noGL: true }); return; }
+    this.gl = gl;
+    const sh = (type, src) => {
+      const o = gl.createShader(type);
+      gl.shaderSource(o, src);
+      gl.compileShader(o);
+      if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o));
+      return o;
+    };
+    const prog = gl.createProgram();
+    gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS));
+    gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+    gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    this.u = {};
+    for (const n of ['uTime', 'uProgress', 'uDpr', 'uOut', 'uScale', 'uAccent']) this.u[n] = gl.getUniformLocation(prog, n);
+    this.buf = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.buf);
+    const loc = gl.getAttribLocation(prog, 'aSeed');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 4, gl.FLOAT, false, 0, 0);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.clearColor(0.027, 0.039, 0.063, 1);
+    this.upload();
+    this.ro = new ResizeObserver(() => this.resize());
+    this.ro.observe(this.canvas);
+    this.resize();
+    this.reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.t0 = performance.now();
+    this.last = this.t0;
+    this.time = 0;
+    this.shown = 0;
+    this.raf = requestAnimationFrame(this.frame);
+  }
+  upload() {
+    const n = this.props.particles ?? 2400;
+    const seeds = new Float32Array((n + 1) * 4);
+    let x = 1;
+    const rnd = () => (x = (x * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < n; i++) {
+      const dust = rnd() < 0.18;
+      seeds.set([rnd() * 6.2832, Math.pow(rnd(), 1.6), dust ? 2 : 0.03 + rnd() * 0.97, rnd()], i * 4);
+    }
+    seeds.set([0, 0.5, 0, 2], n * 4);
+    this.count = n + 1;
+    this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.buf);
+    this.gl.bufferData(this.gl.ARRAY_BUFFER, seeds, this.gl.STATIC_DRAW);
+  }
+  resize() {
+    const c = this.canvas;
+    this.dpr = Math.min(devicePixelRatio || 1, 1.5);
+    c.width = Math.round(c.clientWidth * this.dpr);
+    c.height = Math.round(c.clientHeight * this.dpr);
+    const m = Math.min(c.width, c.height) * 0.62;
+    this.gl.viewport(0, 0, c.width, c.height);
+    this.gl.uniform2f(this.u.uScale, m / c.width, m / c.height);
+    this.gl.uniform1f(this.u.uDpr, this.dpr);
+  }
+  frame(now) {
+    const gl = this.gl;
+    const dt = Math.min((now - this.last) / 1000, 0.1);
+    this.last = now;
+    this.time += dt * (this.reduced ? 0.15 : 1);
+    const e = (now - this.t0) / 1000;
+    const raw = Math.min(e / 5.2, 1);
+    const target = raw + Math.sin(raw * 18.85) * 0.05;
+    this.shown += (Math.min(target, 1) - this.shown) * Math.min(1, dt * 4);
+    if (raw >= 1 && this.shown > 0.995) this.shown = 1;
+    const out = Math.min(Math.max((e - 6.6) / 0.8, 0), 1);
+    const hex = this.props.accent ?? '#7ee0f6';
+    const v = parseInt(hex.slice(1), 16);
+    gl.uniform3f(this.u.uAccent, (v >> 16 & 255) / 255, (v >> 8 & 255) / 255, (v & 255) / 255);
+    gl.uniform1f(this.u.uTime, this.time);
+    gl.uniform1f(this.u.uProgress, this.shown);
+    gl.uniform1f(this.u.uOut, out);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.drawArrays(gl.POINTS, 0, this.count);
+    const pct = Math.floor(this.shown * 100);
+    const leaving = e > 6.4;
+    if (pct !== this.state.pct || leaving !== this.state.out) this.setState({ pct, out: leaving });
+    if (e > 7.8 && (this.props.loop ?? true)) { this.t0 = now; this.shown = 0; }
+    this.raf = requestAnimationFrame(this.frame);
+  }
+  renderVals() {
+    const pct = this.state.pct;
+    const stage = pct >= 100 ? 'Ready' : STAGES.find(([max]) => pct < max)[1];
+    return {
+      setCanvas: this.setCanvas,
+      accent: this.props.accent ?? '#7ee0f6',
+      stage,
+      pctLabel: pct + '%',
+      textOpacity: this.state.out ? 0 : 1,
+      noGL: this.state.noGL
+    };
+  }
+}
+</script>
+</body>
+</html>

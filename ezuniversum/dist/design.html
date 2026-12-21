@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>EzUniversum — Orrery design guide</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./style.css">
+  <style>
+    .guide-page { max-width: 1120px; margin: 0 auto; padding: 56px 24px 96px; display: grid; gap: 56px; }
+    .guide-page h1 { font-size: 3.5rem; }
+    .guide-page h2 { margin: 0 0 16px; font-size: 1.5rem; font-weight: 650; }
+    .guide-page p, .guide-page li { color: var(--soft); line-height: 1.55; }
+    .guide-label { margin: 0 0 8px; color: var(--muted); font: .7rem var(--mono); letter-spacing: .16em; text-transform: uppercase; }
+    .guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+    .swatch { height: 72px; border: 1px solid var(--edge); }
+    .swatch-name { margin: 8px 0 0; color: var(--text); font-weight: 600; }
+    .swatch-value { margin: 2px 0 0; font: .78rem var(--mono); color: var(--muted); }
+    .specimen { position: relative; min-height: 160px; padding: 16px; overflow: hidden; border: 1px dashed var(--edge); background: radial-gradient(ellipse at 50% 120%, #1b3a5e 0, #07080c 70%); }
+    .specimen-row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .specimen .bottom-hud, .specimen .expedition-hud, .specimen .speed-readout, .specimen .flight-nav { position: absolute; }
+    .specimen .speed-readout { top: 20px; }
+    .guide-rules { margin: 0; padding-left: 20px; }
+    .guide-rules code { font-family: var(--mono); color: var(--text); }
+  </style>
+</head>
+<body>
+  <main class="guide-page">
+    <header>
+      <p class="launch-eyebrow">EzUniversum · interface</p>
+      <h1>Orrery</h1>
+      <p>A purpose-built flight HUD. Cut corners, 1px edges and instrument readouts carry the structure. This page loads the game's own <code>style.css</code>, so every specimen below is the real component. Edit the stylesheet, reload this page, and check every state before shipping.</p>
+    </header>
+
+    <section>
+      <h2>Rules</h2>
+      <ul class="guide-rules">
+        <li>No web-app patterns: radius 0, no drop shadows, no glows, no gradients in the interface.</li>
+        <li>Shape: <code>.panel</code> or <code>.chamfer</code> cuts two opposite corners by <code>--cut</code> (8–12px) with a crisp 1px edge.</li>
+        <li>Every element reports state, telemetry or a control. No decorative icons, badges or wrapper cards.</li>
+        <li>Data sits on the panel surface behind 1px rules, never inside nested cards. A 2px amber rule marks the player’s own highlight, a 2px ice rule marks the body’s own comparison.</li>
+        <li>Free flight shows only nav, the flight info plate and four key hints. Cruise speed appears only while the wheel changes it, then fades after 1.5 s.</li>
+        <li>Motion: colour and hover 100ms ease-out, press 80ms with a 1px drop, panels 120ms opacity. Never animate <code>clip-path</code>, shadows or layout.</li>
+        <li>Performance: no <code>backdrop-filter</code>. Telemetry writes text at 10 Hz and only when it changes. HUD regions use <code>contain: layout paint</code>.</li>
+        <li>Accessibility: text at 4.5:1 or better, targets 44px or larger, focus ring drawn inside the cut (<code>outline-offset: -3px</code>), reduced motion removes transitions.</li>
+        <li>Colour roles: amber is what the player does or is; ice is where things are. Warnings use #ff7a5c with a word, never colour alone.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Colour</h2>
+      <div class="guide-grid">
+        <div><div class="swatch" style="background: var(--ink)"></div><p class="swatch-name">Ink</p><p class="swatch-value">--ink #07080c</p></div>
+        <div><div class="swatch" style="background: var(--plate-solid)"></div><p class="swatch-name">Plate</p><p class="swatch-value">--plate #0e1018 at 93%</p></div>
+        <div><div class="swatch" style="background: var(--edge)"></div><p class="swatch-name">Edge</p><p class="swatch-value">--edge #2e3240</p></div>
+        <div><div class="swatch" style="background: var(--text)"></div><p class="swatch-name">Starlight</p><p class="swatch-value">--text #ece6d6</p></div>
+        <div><div class="swatch" style="background: var(--muted)"></div><p class="swatch-name">Dust</p><p class="swatch-value">--muted #a39e92</p></div>
+        <div><div class="swatch" style="background: var(--amber)"></div><p class="swatch-name">Signal amber</p><p class="swatch-value">--amber #ffb547</p></div>
+        <div><div class="swatch" style="background: var(--ice)"></div><p class="swatch-name">Ice</p><p class="swatch-value">--ice #8fd3e8</p></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Controls</h2>
+      <p class="guide-label">Primary · text · key</p>
+      <div class="specimen-row">
+        <button type="button" class="primary-button">Go To Saturn</button>
+        <button type="button" class="primary-button" disabled>Disabled</button>
+        <button type="button" class="text-button">Skip sequence (X)</button>
+        <span><kbd>W</kbd><kbd>S</kbd> Thrust</span>
+      </div>
+      <p class="guide-label" style="margin-top: 24px">Start location dropdown</p>
+      <div class="dropdown" style="max-width: 380px"><button type="button" class="dropdown-button chamfer" aria-expanded="false">International Space Station</button></div>
+    </section>
+
+    <section>
+      <h2>Flight HUD</h2>
+      <p class="guide-label">Navigation bar</p>
+      <div class="specimen" style="min-height: 76px">
+        <nav class="flight-nav" aria-label="Specimen navigation">
+          <div class="nav-bar panel">
+            <a class="brand" href="./">EzUniversum</a>
+            <button type="button" class="nav-button" aria-expanded="true">Go To</button>
+            <button type="button" class="nav-button" aria-expanded="false">Encyclopedia</button>
+            <button type="button" class="nav-button" aria-expanded="false">Expeditions</button>
+          </div>
+          <div class="nav-tools panel">
+            <button type="button" class="nav-button">Ship view</button>
+            <button type="button" class="nav-button">Controls</button>
+            <button type="button" class="nav-button">Fullscreen</button>
+          </div>
+        </nav>
+      </div>
+      <p class="guide-label" style="margin-top: 24px">Cruise speed, shown while the wheel turns</p>
+      <div class="specimen" style="min-height: 150px">
+        <output class="speed-readout visible" aria-label="Cruise speed specimen">
+          <svg class="speed-arc" viewBox="0 0 200 100" aria-hidden="true">
+            <path class="speed-arc-track" d="M14 96 A86 86 0 0 1 186 96"/>
+            <path class="speed-arc-fill" d="M14 96 A86 86 0 0 1 186 96" pathLength="100" stroke-dasharray="100" stroke-dashoffset="58"/>
+          </svg>
+          <span class="speed-value panel">8,240 km/h</span>
+        </output>
+      </div>
+      <p class="guide-label" style="margin-top: 24px">Bottom row: flight info, course, key hints</p>
+      <div class="specimen" style="min-height: 140px">
+        <div class="bottom-hud">
+          <section class="flight-info panel" aria-label="Flight info specimen">
+            <div class="flight-status">Flying to Saturn</div>
+            <dl class="telemetry">
+              <div><dt>Altitude</dt><dd>2,480 km</dd></div>
+              <div><dt>Nearest</dt><dd>Earth</dd></div>
+              <div><dt>Gravity</dt><dd>5.6 m/s²</dd></div>
+            </dl>
+          </section>
+          <div class="flight-hud">
+            <div class="course-controls">
+              <button type="button" class="primary-button course-button engaged">Cancel flight</button>
+              <progress class="course-progress" max="100" value="62" aria-label="Journey progress specimen"></progress>
+            </div>
+          </div>
+          <aside class="key-legend" aria-label="Shortcut specimen">
+            <dl>
+              <div><dt><kbd>W</kbd><kbd>S</kbd></dt><dd>Thrust</dd></div>
+              <div><dt><kbd>Q</kbd><kbd>E</kbd></dt><dd>Roll</dd></div>
+              <div><dt>Wheel</dt><dd>Speed</dd></div>
+              <div><dt><kbd>V</kbd></dt><dd>View</dd></div>
+            </dl>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Docking and expeditions</h2>
+      <div class="guide-grid">
+        <div class="specimen" style="min-height: 300px">
+          <section class="docking-hud panel" style="top: 16px; left: 16px; right: 16px; width: auto; transform: none" aria-label="Docking specimen">
+            <p class="docking-title">ISS docking</p>
+            <ol class="docking-steps">
+              <li class="done">Approach</li>
+              <li aria-current="step">Line up</li>
+              <li>Close in</li>
+              <li>Latch</li>
+              <li>Docked</li>
+            </ol>
+            <p class="docking-hint">Lining up with Port 1…</p>
+            <dl class="docking-readouts">
+              <div><dt>Target</dt><dd>Port 1 collar</dd></div>
+              <div><dt>Range</dt><dd>17 m</dd></div>
+              <div><dt>Relative speed</dt><dd>0.2 m/s</dd></div>
+            </dl>
+            <div class="docking-actions">
+              <button type="button" class="primary-button"><span>Auto-dock</span><kbd>F</kbd></button>
+              <button type="button" class="secondary-button">Skip sequence<kbd>X</kbd></button>
+              <button type="button" class="secondary-button"><span>Rear view</span><kbd>B</kbd></button>
+            </div>
+          </section>
+        </div>
+        <div class="specimen" style="min-height: 300px">
+          <section class="expedition-hud panel" style="top: 16px; left: 16px; pointer-events: auto" aria-label="Expedition specimen">
+            <p class="expedition-hud-heading">Apollo 11 · Step 1 of 2</p>
+            <p>Land within 20 km of Tranquility Base in the Sea of Tranquility.</p>
+            <dl class="expedition-site-progress">
+              <div><dt>Surface distance to site</dt><dd>1.8 km / 20 km max</dd></div>
+              <div><dt>Altitude above terrain</dt><dd>420 m</dd></div>
+            </dl>
+            <p class="expedition-hint">Use W to approach after lining up. Scroll to adjust cruise speed.</p>
+            <div class="expedition-hud-actions">
+              <button type="button" class="expedition-hud-action">Guide to landing site</button>
+              <button type="button" class="expedition-hud-action secondary">Aim at site</button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+
+    <section>
+      <h2>Body catalog</h2>
+      <div class="panel" style="padding: 14px; width: min(440px, 100%)">
+        <div class="nearest-bar">
+          <div class="nearest-readout">
+            <span class="nearest-label">Nearest to you</span>
+            <span class="nearest-value"><strong>Saturn</strong><span class="nearest-range">412,000 km</span></span>
+          </div>
+          <button type="button" class="text-button nearest-follow">Follow nearest</button>
+        </div>
+        <div class="catalog-filters" role="group" aria-label="Show">
+          <button type="button" class="filter-chip" aria-pressed="true"><span>All</span><span class="filter-count">51</span></button>
+          <button type="button" class="filter-chip" aria-pressed="false"><span>Planets</span><span class="filter-count">8</span></button>
+          <button type="button" class="filter-chip" aria-pressed="false"><span>Moons</span><span class="filter-count">21</span></button>
+          <button type="button" class="filter-chip" aria-pressed="false" data-empty="true"><span>Black holes</span><span class="filter-count">0</span></button>
+        </div>
+        <section class="catalog-system">
+          <h3 class="catalog-heading">Solar System</h3>
+          <ul class="catalog-list">
+            <li class="catalog-item"><button type="button" class="catalog-row" data-body="jupiter"><span class="planet-icon jupiter" aria-hidden="true"></span><span class="catalog-name">Jupiter<small>Gas giant</small></span></button><button type="button" class="moon-toggle" aria-expanded="false">4 moons</button></li>
+            <li class="catalog-item"><button type="button" class="catalog-row" data-body="saturn"><span class="planet-icon saturn" aria-hidden="true"></span><span class="catalog-name">Saturn<small>Gas giant</small></span></button><button type="button" class="moon-toggle" aria-expanded="true">7 moons</button>
+              <ul class="catalog-moons">
+                <li class="catalog-item"><button type="button" class="catalog-row" data-body="enceladus"><span class="planet-icon enceladus" aria-hidden="true"></span><span class="catalog-name">Enceladus<small>Moon of Saturn</small></span></button></li>
+                <li class="catalog-item"><button type="button" class="catalog-row" data-body="titan" aria-current="true"><span class="planet-icon titan" aria-hidden="true"></span><span class="catalog-name">Titan<small>Moon of Saturn</small></span></button></li>
+              </ul>
+            </li>
+          </ul>
+        </section>
+        <section class="catalog-system">
+          <h3 class="catalog-heading">TRAPPIST-1 system<small>40.7 ly</small></h3>
+          <ul class="catalog-list">
+            <li class="catalog-item"><button type="button" class="catalog-row"><span class="planet-icon star" style="--star-color: rgb(255 97 15)" aria-hidden="true"></span><span class="catalog-name">TRAPPIST-1<small>Ultracool red dwarf star</small></span><span class="catalog-badge">Nearest</span></button></li>
+          </ul>
+        </section>
+        <nav class="body-family" style="margin-top: 16px" aria-label="Saturn system">
+          <span class="section-label">Saturn system</span>
+          <div class="family-chips">
+            <button type="button" class="family-chip"><span class="planet-icon saturn" aria-hidden="true"></span><span>Saturn</span></button>
+            <button type="button" class="family-chip"><span class="planet-icon enceladus" aria-hidden="true"></span><span>Enceladus</span></button>
+            <button type="button" class="family-chip" aria-current="true"><span class="planet-icon titan" aria-hidden="true"></span><span>Titan</span></button>
+          </div>
+        </nav>
+      </div>
+      <p class="guide-label" style="margin-top: 16px">Catalog</p>
+      <ul class="guide-rules">
+        <li>Every body is a labeled row: icon, name, and type. No icon-only selectors; names are how players find things.</li>
+        <li>Rows group under the Solar System, each star system with its distance in light-years, and the galactic center. Group headings stick to the top of the scrolling list.</li>
+        <li>Moons fold under their planet behind an "n moons" toggle and indent with a hairline. The planet of the current entry opens automatically.</li>
+        <li>Filter chips show live counts for the current search. A chip with no matches dims but stays in place so the row never reflows.</li>
+        <li>The current entry carries an amber inset bar; the nearest body carries an ice <em>Nearest</em> tag. Search results name where the match was found in the type line.</li>
+        <li>Inside an entry, System chips link a planet with its moons or a star with its planets; the current one carries an amber frame.</li>
+      </ul>
+    </section>
+
+    <section>
+      <h2>Panels</h2>
+      <div class="guide-grid">
+        <div class="panel" style="padding: 14px">
+          <div class="guide-nav">
+            <button type="button" class="back-button"><span aria-hidden="true">‹</span> All bodies <span class="back-count">51</span></button>
+            <div class="guide-pager">
+              <button type="button" class="icon-button" aria-label="Previous body">‹</button>
+              <button type="button" class="icon-button" aria-label="Next body">›</button>
+            </div>
+          </div>
+          <div class="guide-header">
+            <span class="planet-icon saturn" aria-hidden="true"></span>
+            <div class="guide-title">
+              <span class="body-type">Gas giant</span>
+              <h2 id="specimen-name" style="margin: 0; font-size: 2rem; font-weight: 650; line-height: 1.05; letter-spacing: -.02em">Saturn</h2>
+            </div>
+          </div>
+          <div class="guide-tabs" role="tablist" aria-label="Specimen tabs">
+            <button type="button" class="tab-button" role="tab" aria-selected="true">Overview</button>
+            <button type="button" class="tab-button" role="tab" aria-selected="false">Size</button>
+            <button type="button" class="tab-button" role="tab" aria-selected="false">All Data</button>
+            <button type="button" class="tab-button" role="tab" aria-selected="false">Fun Facts</button>
+          </div>
+          <dl class="stat-grid">
+            <div><dt>Diameter</dt><dd>120,536 km</dd></div>
+            <div><dt>Gravity</dt><dd>1.07 g</dd></div>
+            <div><dt>Temp range</dt><dd>−139 °C</dd></div>
+            <div><dt>Year</dt><dd>29.4 years</dd></div>
+          </dl>
+          <dl class="live-stats">
+            <div><dt>Distance from you</dt><dd>412,000 km</dd></div>
+            <div><dt>Light time</dt><dd>1.37 s</dd></div>
+          </dl>
+          <div class="insight-card">
+            <div class="insight-head">
+              <span class="insight-label">Did you know?</span>
+              <span class="fact-counter">1 / 4</span>
+              <button type="button" class="fact-next">Another fact</button>
+            </div>
+            <p class="insight">Saturn is the least dense planet in the solar system: about 0.687 g/cm³, less than water.</p>
+          </div>
+          <div class="guide-footer">
+            <button type="button" class="primary-button guide-fly">Fly to Saturn</button>
+            <a class="secondary-button" href="#">NASA facts</a>
+          </div>
+        </div>
+        <div class="panel" style="padding: 14px">
+          <p class="guide-label">Size comparison</p>
+          <div class="compare-stage">
+            <div class="compare-figure">
+              <div class="compare-orb" style="--world-map: url('./assets/worlds/moon/surface.webp'); width: 55px; height: 55px; box-shadow: inset -9px -9px 15px #000b;"></div>
+              <div class="compare-label"><strong>Moon</strong><span>3,475 km</span></div>
+            </div>
+            <div class="compare-figure">
+              <div class="compare-orb" style="--world-map: url('./assets/worlds/earth/surface.jpg'); width: 200px; height: 200px; box-shadow: inset -32px -32px 56px #000b;"></div>
+              <div class="compare-label"><strong>Earth</strong><span>12,742 km</span></div>
+            </div>
+          </div>
+          <p class="compare-note">Shown at true relative scale — about 49.8 copies of the Moon fit inside Earth.</p>
+          <dl class="facts">
+            <div><dt>Diameter</dt><dd>3,475 km (0.273× Earth)</dd></div>
+            <div><dt>Volume</dt><dd>0.0202× Earth</dd></div>
+          </dl>
+        </div>
+        <div class="panel" style="padding: 14px">
+          <p class="guide-label">Destinations</p>
+          <div class="search-results" style="margin-top: 0">
+            <button type="button" class="destination" aria-pressed="false"><span class="planet-icon mars" aria-hidden="true"></span><span class="destination-title">Mars<small>Terrestrial planet</small></span><i class="select-dot" aria-hidden="true"></i></button>
+            <button type="button" class="destination" aria-pressed="true"><span class="planet-icon saturn" aria-hidden="true"></span><span class="destination-title">Saturn<small>Gas giant</small></span><i class="select-dot" aria-hidden="true"></i></button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
