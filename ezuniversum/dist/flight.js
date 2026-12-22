@@ -62,14 +62,14 @@ const earthOrbit = heliocentricPosition('earth', centuries);
 const toWorld = eclipticToWorld(earthOrbit.clone().negate(), new Vector3(-.75, .32, .62));
 const fromEarth = (heliocentric) => heliocentric.sub(earthOrbit).applyMatrix4(toWorld).multiplyScalar(ASTRONOMICAL_UNIT);
 const orbitPosition = (key) => fromEarth(heliocentricPosition(key, centuries));
-const pole = (rightAscension, declination) => eclipticPole(rightAscension, declination).applyMatrix4(toWorld);
+export const skyDirection = (rightAscension, declination) => eclipticPole(rightAscension, declination).applyMatrix4(toWorld);
 const plutoBarycenter = orbitPosition('pluto');
 const plutoOrbit = plutoCharonOrbit(centuries);
 const charonOffset = plutoOrbit.offset.applyMatrix4(toWorld);
 const plutoPole = plutoOrbit.normal.applyMatrix4(toWorld).normalize();
 const charonMassFraction = worlds.charon.gravitationalParameter / (worlds.pluto.gravitationalParameter + worlds.charon.gravitationalParameter);
-export const galacticNorth = pole(192.85948, 27.12825);
-export const galacticRotation = pole(318.00436, 48.32964);
+export const galacticNorth = skyDirection(192.85948, 27.12825);
+export const galacticRotation = skyDirection(318.00436, 48.32964);
 
 function hostedOrbit(definition, host, sun) {
   const towardSun = sun.position.clone().sub(host.position).normalize();
@@ -91,7 +91,7 @@ for (const key of worldOrder) {
   else if (key === 'earth') body.position = new Vector3();
   else if (definition.sky) {
     const { rightAscension, declination, distanceLy } = definition.sky;
-    body.position = pole(rightAscension, declination).multiplyScalar(distanceLy * LIGHT_YEAR).add(bodies.sun.position);
+    body.position = skyDirection(rightAscension, declination).multiplyScalar(distanceLy * LIGHT_YEAR).add(bodies.sun.position);
   } else if (definition.host) {
     const orbit = hostedOrbit(definition, bodies[definition.host], bodies.sun);
     body.position = orbit.offset.add(bodies[definition.host].position);
@@ -108,7 +108,7 @@ for (const key of worldOrder) {
     body.pole = orbit.normal.applyMatrix4(toWorld).normalize();
   } else {
     body.position = orbitPosition(key);
-    body.pole = pole(...definition.pole);
+    body.pole = skyDirection(...definition.pole);
     if (key === 'halley') {
       const orbitStep = 1e-6;
       body.orbitalDirection = heliocentricPosition(key, centuries + orbitStep)
@@ -119,6 +119,11 @@ for (const key of worldOrder) {
   bodies[key] = body;
 }
 
+export const largeMagellanicCloud = {
+  position: skyDirection(79.4, -69.03).multiplyScalar(161700 * LIGHT_YEAR).add(bodies.sun.position),
+  north: skyDirection(290.1842, 48.6489),
+};
+
 const celestialBodies = Object.values(bodies);
 export const orbitStartKeys = worldOrder.filter(key => worlds[key].orbit && worlds[key].orbitStart !== false);
 
@@ -127,7 +132,7 @@ export function lightSource(body) {
   return body === bodies.sun || body.sky ? null : bodies.sun;
 }
 
-const homePositions = new Map(celestialBodies.map(body => [body, body.position.clone()]));
+const homePositions = new Map([...celestialBodies, largeMagellanicCloud].map(place => [place, place.position.clone()]));
 const systemAnchors = celestialBodies.filter(body => body === bodies.sun || body.sky);
 const homeOrigin = new Vector3();
 const frameOrigin = new Vector3();
@@ -151,7 +156,7 @@ export function recenterOn(anchor) {
   if (origin.equals(frameOrigin)) return null;
   frameShift.subVectors(origin, frameOrigin);
   frameOrigin.copy(origin);
-  for (const body of celestialBodies) body.position.subVectors(homePositions.get(body), frameOrigin);
+  for (const [place, homePosition] of homePositions) place.position.subVectors(homePosition, frameOrigin);
   return frameShift;
 }
 
@@ -419,6 +424,12 @@ export function createFlight(terrains = null) {
     driftVelocity.multiplyScalar(Math.sqrt(body.gravitationalParameter / radius));
     if (offset) position.add(offset);
     driveVelocity.set(0, 0, 0);
+  }
+
+  function shiftOrigin(shift) {
+    position.sub(shift);
+    const routePoints = route.flatMap(({ start, end, curve, approachStart }) => [start, end, curve?.v1, curve?.v2, approachStart]);
+    for (const point of new Set(routePoints)) point?.sub(shift);
   }
 
   function holdAt(point, body) {
@@ -995,7 +1006,7 @@ export function createFlight(terrains = null) {
 
   reset();
   return {
-    position, advance, reset, holdAt, matchMotion, releaseViewingHold, startCourse, cancelCourse, releaseThrust, heading, driveVelocity, driftVelocity, swingAngularVelocity,
+    position, advance, reset, shiftOrigin, holdAt, matchMotion, releaseViewingHold, startCourse, cancelCourse, releaseThrust, heading, driveVelocity, driftVelocity, swingAngularVelocity,
     get destination() { return destination; },
     get viewingBody() { return viewingBody; },
     get contactBody() { return contactBody; },

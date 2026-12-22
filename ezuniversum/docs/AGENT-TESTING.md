@@ -70,17 +70,17 @@ The same controls real players use. In test mode prefer `EZ.hold()` / `EZ.key()`
 | I | Encyclopedia panel |
 | On-screen Go To / Expeditions / Controls buttons | Destination picker, expedition panel, help dialog |
 
-Flight notes that matter for tests: thrust holds altitude within 5 km of the ground on landable bodies; to land, point the nose at least 20° down and hold W, or release thrust and let gravity take you down. After touchdown, release thrust, then hold W to lift off. Guided trips take 1.4–10 s of simulation travel time plus up to about 3.8 s for the initial turn and up to about 4.6 s for a sunlit swing (Go To Milky Way travels for 14 s), and reset cruise speed to 1,000 km/h on arrival (7 km/h at the ISS). Full details: [Flight guide](DOCUMENTATION.md).
+Flight notes that matter for tests: thrust holds altitude within 5 km of the ground on landable bodies; to land, point the nose at least 20° down and hold W, or release thrust and let gravity take you down. After touchdown, release thrust, then hold W to lift off. Guided trips take 1.4–10 s of simulation travel time plus up to about 3.8 s for the initial turn and up to about 4.6 s for a sunlit swing (Go To Milky Way and Go To Large Magellanic Cloud travel for 14 s), and reset cruise speed to 1,000 km/h on arrival (7 km/h at the ISS). Full details: [Flight guide](DOCUMENTATION.md).
 
 ## Start locations
 
-`iss` (docked at the ISS, default), plus one orbit start per `orbit` body in the catalog: `mercury`, `venus`, `earth`, `mars`, `ceres`, `jupiter`, `saturn`, `uranus`, `neptune`, `pluto`, `halley`, `proxima-b`, `trappist-1e`, `trappist-1f`, `hd-189733b`, `lhs-1140b`, `k2-18b`, and two deep-space starts: `milky-way` (held at rest at the galaxy overview viewpoint, 140,000 light-years from the center, as after Go To Milky Way) and `sgr-a` (a tangential orbit around Sagittarius A* at twice the accretion disk's outer radius, about 2.5 AU). Planetary starts are tangential circular orbits at 3.1 radii on the side facing their star (Saturn: outside the rings). `EZ.starts` lists them live, in the launch picker's order. `k2-141b`, `cancri-55e` and `wasp-76b` are the orbiting bodies with no orbit start (`orbitStart: false`): at 3.1 radii their star's pull overwhelms the planet's, so no stable start orbit exists there — reach them with Go To instead.
+`iss` (docked at the ISS, default), plus one orbit start per `orbit` body in the catalog: `mercury`, `venus`, `earth`, `mars`, `ceres`, `jupiter`, `saturn`, `uranus`, `neptune`, `pluto`, `halley`, `proxima-b`, `trappist-1b`, `trappist-1e`, `trappist-1f`, `hd-189733b`, `lhs-1140b`, `k2-18b`, `barnard-b`, `toi-700d`, `kepler-186f`, `pegasi-51b`, `gj-1214b`, and three deep-space starts: `milky-way` (held at rest at the galaxy overview viewpoint, 140,000 light-years from the center, as after Go To Milky Way), `magellanic-cloud` (held at rest 40,000 light-years beyond the Large Magellanic Cloud, with the Milky Way behind it) and `sgr-a` (a tangential orbit around Sagittarius A* at twice the accretion disk's outer radius, about 2.5 AU). Planetary starts are tangential circular orbits at 3.1 radii on the side facing their star (Saturn: outside the rings). `EZ.starts` lists them live, in the launch picker's order. `k2-141b`, `cancri-55e`, `wasp-76b`, `gj-367b`, `wasp-39b` and `tres-2b` are the orbiting bodies with no orbit start (`orbitStart: false`): at 3.1 radii their star's pull overwhelms the planet's, so no stable start orbit exists there — reach them with Go To instead.
 
 ## Bodies
 
-Keys are the catalog keys in `dist/worlds.json`. Terrain bodies can be landed on and walked on; stars, giant planets and the black hole only hold the ship above their surface, clouds or event horizon. `EZ.bodies` lists keys, `EZ.destinations` adds `iss` and `milky-way` (the galaxy overview viewpoint, not a body), and `EZ.bodyInfo(key)` returns live radius, distance, altitude, and surface flags for any body. Exoplanets list their host star in the Parent column.
+Keys are the catalog keys in `dist/worlds.json`. Terrain bodies can be landed on and walked on; stars, giant planets and the black hole only hold the ship above their surface, clouds or event horizon. `EZ.bodies` lists keys, `EZ.destinations` adds `iss`, `milky-way` and `magellanic-cloud` (galaxy overview viewpoints, not bodies), and `EZ.bodyInfo(key)` returns live radius, distance, altitude, and surface flags for any body. Exoplanets list their host star in the Parent column.
 
-`positionKm` and `bodyInfo().positionKm` are relative to the current world origin: Earth while in the solar system, otherwise the host star (or Sagittarius A*) of the system the ship is in. The origin moves when the ship stops in another system, so compare positions only within one system.
+`positionKm` and `bodyInfo().positionKm` are relative to the current world origin: Earth while in the solar system, otherwise the host star (or Sagittarius A*) of the system the ship is in. The origin moves when the ship stops in another system, or on a guided trip once the destination's star is the nearest one, so compare positions only within one system.
 
 | Key | Name | Parent | Surface | Landable |
 | --- | --- | --- | --- | --- |
@@ -120,6 +120,7 @@ Keys are the catalog keys in `dist/worlds.json`. Terrain bodies can be landed on
 | proxima | Proxima Centauri | - | - | no (surface hold) |
 | proxima-b | Proxima Centauri b | proxima | terrain, walkable | yes |
 | trappist-1 | TRAPPIST-1 | - | - | no (surface hold) |
+| trappist-1b | TRAPPIST-1 b | trappist-1 | terrain, walkable | yes |
 | trappist-1e | TRAPPIST-1 e | trappist-1 | terrain, walkable | yes |
 | trappist-1f | TRAPPIST-1 f | trappist-1 | terrain, walkable | yes |
 | hd-189733 | HD 189733 | - | - | no (surface hold) |
@@ -134,6 +135,24 @@ Keys are the catalog keys in `dist/worlds.json`. Terrain bodies can be landed on
 | cancri-55e | 55 Cancri e | cancri-55 | terrain, walkable | yes |
 | wasp-76 | WASP-76 | - | - | no (surface hold) |
 | wasp-76b | WASP-76 b | wasp-76 | - | no (cloud hold) |
+| barnard | Barnard's Star | - | - | no (surface hold) |
+| barnard-b | Barnard's Star b | barnard | terrain, walkable | yes |
+| gj-367 | GJ 367 | - | - | no (surface hold) |
+| gj-367b | GJ 367 b | gj-367 | terrain, walkable | yes |
+| toi-700 | TOI-700 | - | - | no (surface hold) |
+| toi-700d | TOI-700 d | toi-700 | terrain, walkable | yes |
+| kepler-186 | Kepler-186 | - | - | no (surface hold) |
+| kepler-186f | Kepler-186 f | kepler-186 | terrain, walkable | yes |
+| pegasi-51 | 51 Pegasi | - | - | no (surface hold) |
+| pegasi-51b | 51 Pegasi b | pegasi-51 | - | no (cloud hold) |
+| gj-1214 | GJ 1214 | - | - | no (surface hold) |
+| gj-1214b | GJ 1214 b | gj-1214 | - | no (cloud hold) |
+| wasp-39 | WASP-39 | - | - | no (surface hold) |
+| wasp-39b | WASP-39 b | wasp-39 | - | no (cloud hold) |
+| tres-2 | TrES-2 | - | - | no (surface hold) |
+| tres-2b | TrES-2 b | tres-2 | - | no (cloud hold) |
+| r136a1 | R136a1 | - | - | no (surface hold) |
+| woh-g64 | WOH G64 | - | - | no (surface hold) |
 | sgr-a | Sagittarius A* | - | - | no (event horizon hold) |
 
 The ISS is destination `iss` only (not a body): `EZ.goTo('iss')` rendezvouses and holds 32 m outside Port 1, then `EZ.autoDock()` docks.
@@ -211,7 +230,7 @@ Installed only in test mode. All functions return `EZ.state()` (or a promise of 
 | Scenario | What it proves |
 | --- | --- |
 | `smoke` | Game loads and starts, canvas renders, Earth-orbit and ISS starts, F undock, X skip, no EZ-recorded errors. Saves `smoke-earth.png`, `smoke-iss.png`. |
-| `goto:<key>[,<key>...]` | Guided arrival at each body (or `iss`, `milky-way`): arrival hold reached, cruise reset (1,000 km/h, 7 km/h for `iss`, 10¹¹c for `milky-way`). Saves `goto-<key>.png` per body. |
+| `goto:<key>[,<key>...]` | Guided arrival at each body (or `iss`, `milky-way`, `magellanic-cloud`): arrival hold reached, cruise reset (1,000 km/h, 7 km/h for `iss`, 10¹¹c for the galaxies). Saves `goto-<key>.png` per body. |
 | `land:<key>` | Settle on the surface, step out with G, walk with W, sprint beats walking pace, jump, board with G, lift off with W. Earth uses dry-ground coordinates (37.4N, 122.1W). Saves `land-<key>.png`, `land-<key>-liftoff.png`. |
 | `expedition:<id>` | Full browser playthrough: start, guidance to each step's approach, manual descent/flyby with W, step-out and sprint-walk where required, completion flag. Saves start/final screenshots. |
 
@@ -263,7 +282,7 @@ node scripts/browser-test.mjs --start mars --body titan --wait 2 --shot probe.pn
 - **Keep the page visible.** Browsers pause `requestAnimationFrame` in hidden tabs; a hidden test page will appear frozen while `EZ.step()` still works.
 - **Body positions depend on the load date** (JPL ephemeris for the day you play). Tests must key off `EZ.state()`/`EZ.bodyInfo()`, never hard-coded positions.
 - **Each run should use a fresh browser profile.** Completed expeditions persist in `localStorage`. The bundled runner always uses a fresh temporary profile; browser-tool sessions should clear site data or use a fresh context when completion state matters.
-- **Earth walking needs dry ground.** `landAt('earth', {latitude, longitude})` over ocean settles the ship at sea level but refuses step-out. Use land coordinates.
+- **Earth walking needs dry ground.** `landAt('earth', {latitude, longitude})` over ocean settles the ship at sea level but refuses step-out. Use land coordinates. The substellar seas of `kepler-186f` and `lhs-1140b` cover 0°N 0°E and behave the same way.
 - **Guided trips are timed simulation-travel** (1.4–10 s of travel plus the initial turn and any sunlit swing), not distance-constant: poll for arrival instead of sleeping a guessed duration.
 - Loading takes a few seconds on real hardware, longer headless; wait for `EZ.state().started` rather than a fixed sleep after navigation.
 

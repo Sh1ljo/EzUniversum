@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const sleep = (milliseconds) => new Promise(resolvePromise => setTimeout(resolvePromise, milliseconds));
 const worldKeys = Object.keys(JSON.parse(readFileSync(join(root, 'dist', 'worlds.json'), 'utf8')));
+const galaxyKeys = ['milky-way', 'magellanic-cloud'];
+const dryLandings = { earth: { latitude: 37.4, longitude: -122.1 }, 'kepler-186f': { latitude: 25, longitude: -25 } };
 const { expeditions } = await import('../dist/expeditions.js');
 
 function freePort() {
@@ -177,7 +179,7 @@ function usage() {
     '  --base <url>          Use an already running server instead of spawning serve.mjs',
     '  --timeout <seconds>   Page load timeout (default 90)',
     '',
-    'Bodies: ' + [...worldKeys, 'iss', 'milky-way'].join(', '),
+    'Bodies: ' + [...worldKeys, 'iss', ...galaxyKeys].join(', '),
     'Expeditions: ' + expeditions.map(entry => entry.id).join(', '),
     'Starts: iss, ' + worldKeys.filter(key => JSON.parse(readFileSync(join(root, 'dist', 'worlds.json'), 'utf8'))[key].orbit).join(', '),
   ].join('\n');
@@ -294,15 +296,13 @@ async function scenarioGoto(ctx, key) {
     'guided arrival at ' + key,
   );
   ctx.check('arrival holds at ' + key, !state.destination, JSON.stringify({ destination: state.destination, viewingBody: state.viewingBody }));
-  ctx.check('cruise speed reset on arrival', state.cruiseSpeedKmH === (key === 'iss' ? 7 : key === 'milky-way' ? 1e11 * 299792.458 * 3600 : 1000), String(state.cruiseSpeedKmH) + ' km/h');
+  ctx.check('cruise speed reset on arrival', state.cruiseSpeedKmH === (key === 'iss' ? 7 : galaxyKeys.includes(key) ? 1e11 * 299792.458 * 3600 : 1000), String(state.cruiseSpeedKmH) + ' km/h');
   await ctx.shot('goto-' + key + '.png');
 }
 
 async function scenarioLand(ctx, key) {
   await ctx.navigate('start=earth');
-  const landExpression = key === 'earth'
-    ? `EZ.landAt('earth', { latitude: 37.4, longitude: -122.1 })`
-    : 'EZ.landAt(' + JSON.stringify(key) + ')';
+  const landExpression = 'EZ.landAt(' + JSON.stringify(key) + ', ' + JSON.stringify(dryLandings[key] ?? {}) + ')';
   let state = await ctx.evaluate(landExpression);
   ctx.check('ship landed on ' + key, state.contactBody === key, String(state.contactBody));
   await ctx.shot('land-' + key + '.png');
@@ -384,7 +384,7 @@ function planScenarios(specs) {
     if (kind === 'smoke' && !value) planned.push({ name: 'smoke', run: ctx => scenarioSmoke(ctx) });
     else if (kind === 'goto' && value) {
       for (const key of value.split(',')) {
-        if (!worldKeys.includes(key) && key !== 'iss' && key !== 'milky-way') throw new Error('Unknown goto body "' + key + '". Bodies: ' + [...worldKeys, 'iss'].join(', '));
+        if (!worldKeys.includes(key) && key !== 'iss' && !galaxyKeys.includes(key)) throw new Error('Unknown goto body "' + key + '". Bodies: ' + [...worldKeys, 'iss', ...galaxyKeys].join(', '));
         planned.push({ name: 'goto:' + key, run: ctx => scenarioGoto(ctx, key) });
       }
     } else if (kind === 'land' && value) {

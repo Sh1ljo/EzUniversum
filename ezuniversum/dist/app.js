@@ -1,6 +1,6 @@
 import { worlds, mapFile } from './world-catalog.js';
 import { Euler, Quaternion, Vector3 } from './vendor/three.module.min.js';
-import { autoCruiseTarget, bodies, createFlight, galacticNorth, gravityAt, inHomeSystem, lightSource, MAX_CRUISE_SPEED, MAX_GUIDED_TURN_RATE, nearestBodyAt, orbitStartKeys, QUINTIC_PEAK_RATE, recenterOn, RENDEZVOUS_TURN_SPAN, SPEED_OF_LIGHT, stepAutoCruise, systemAt } from './flight.js';
+import { autoCruiseTarget, bodies, createFlight, galacticNorth, gravityAt, inHomeSystem, largeMagellanicCloud, lightSource, MAX_CRUISE_SPEED, MAX_GUIDED_TURN_RATE, nearestBodyAt, orbitStartKeys, QUINTIC_PEAK_RATE, recenterOn, RENDEZVOUS_TURN_SPAN, SPEED_OF_LIGHT, stepAutoCruise, systemAt } from './flight.js';
 import { ASTRONOMICAL_UNIT, LIGHT_YEAR } from './ephemeris.js';
 import { createDocking, stationDestination } from './docking.js';
 import { loadEarthTerrain } from './earth-terrain.js';
@@ -106,12 +106,22 @@ const climbTerrainSamples = 12;
 const climbSampleSpacingKm = .025;
 const climbTerrainAllowanceKm = .008;
 const maximumClimbSlope = 1.5;
-const galaxyViewDistanceLy = 140000;
-const galaxyViewTilt = 35 * Math.PI / 180;
-const galaxyDestination = { name: 'Milky Way', type: 'Galaxy overview', position: bodies['sgr-a'].position };
+const milkyWayViewTilt = 35 * Math.PI / 180;
+const magellanicViewTilt = 42 * Math.PI / 180;
+const galaxyDestinations = {
+  'milky-way': {
+    name: 'Milky Way', type: 'Galaxy overview', position: bodies['sgr-a'].position, anchor: 'sgr-a',
+    status: 'Viewing the Milky Way from 140,000 light-years', viewDistanceLy: 140000,
+  },
+  'magellanic-cloud': {
+    name: 'Large Magellanic Cloud', type: 'Neighbor galaxy', position: largeMagellanicCloud.position, anchor: 'r136a1',
+    status: 'Viewing the Large Magellanic Cloud from 40,000 light-years', viewDistanceLy: 40000,
+  },
+};
+const galaxyViews = new Set(Object.values(galaxyDestinations));
 const galaxyViewpoint = new Vector3();
 const galaxyTowardSun = new Vector3();
-const flightTargets = { ...bodies, iss: stationDestination, 'milky-way': galaxyDestination };
+const flightTargets = { ...bodies, iss: stationDestination, ...galaxyDestinations };
 
 function bodyIconClass(key) {
   const world = worlds[key];
@@ -121,7 +131,7 @@ function bodyIconClass(key) {
 
 function setBodyIcon(icon, key) {
   const world = worlds[key];
-  icon.className = key === 'iss' ? 'station-icon' : key === 'milky-way' ? 'planet-icon galaxy' : 'planet-icon ' + key + bodyIconClass(key);
+  icon.className = key === 'iss' ? 'station-icon' : galaxyDestinations[key] ? 'planet-icon galaxy ' + key : 'planet-icon ' + key + bodyIconClass(key);
   if (world && !world.photosphere && !world.blackHole) {
     const url = new URL('./assets/' + mapFile(key), import.meta.url);
     icon.style.setProperty('--world-map', 'url("' + url.href + '")');
@@ -129,19 +139,27 @@ function setBodyIcon(icon, key) {
   if (world?.photosphere) icon.style.setProperty('--star-color', 'rgb(' + world.photosphere.map(channel => Math.round(channel * 255)).join(' ') + ')');
 }
 
-function galaxyViewpointPosition() {
-  const center = galaxyDestination.position;
-  galaxyTowardSun.subVectors(bodies.sun.position, center).projectOnPlane(galacticNorth).normalize();
-  return galaxyViewpoint.copy(galacticNorth).multiplyScalar(Math.cos(galaxyViewTilt))
-    .addScaledVector(galaxyTowardSun, Math.sin(galaxyViewTilt))
-    .multiplyScalar(galaxyViewDistanceLy * LIGHT_YEAR).add(center);
+function galaxyViewpointPosition(key) {
+  const { position: center, viewDistanceLy } = galaxyDestinations[key];
+  galaxyTowardSun.subVectors(bodies.sun.position, center);
+  if (key === 'milky-way') {
+    galaxyTowardSun.projectOnPlane(galacticNorth).normalize();
+    galaxyViewpoint.copy(galacticNorth).multiplyScalar(Math.cos(milkyWayViewTilt)).addScaledVector(galaxyTowardSun, Math.sin(milkyWayViewTilt));
+  } else {
+    const besideMilkyWay = viewDirection.crossVectors(galacticNorth, galaxyTowardSun).normalize();
+    galaxyViewpoint.copy(galaxyTowardSun).normalize().multiplyScalar(-Math.cos(magellanicViewTilt)).addScaledVector(besideMilkyWay, Math.sin(magellanicViewTilt));
+  }
+  return galaxyViewpoint.multiplyScalar(viewDistanceLy * LIGHT_YEAR).add(center);
 }
 
 function recenterWorld(anchor = systemAt(flight.position)) {
+  if (stationOrbit && inHomeSystem()) stationHomePosition.copy(stationOrbit.position);
   const shift = recenterOn(anchor);
   if (!shift) return;
-  flight.position.sub(shift);
-  stationOrbit?.position.sub(shift);
+  flight.shiftOrigin(shift);
+  if (!stationOrbit) return;
+  if (inHomeSystem()) stationOrbit.position.copy(stationHomePosition);
+  else stationOrbit.position.sub(shift);
 }
 
 function destinationButton(key) {
@@ -166,7 +184,7 @@ function destinationButton(key) {
   return button;
 }
 
-const destinations = [...ENCYCLOPEDIA_ORDER.flatMap(key => key === 'earth' ? [key, 'iss'] : [key]), 'milky-way'].map(destinationButton);
+const destinations = [...ENCYCLOPEDIA_ORDER.flatMap(key => key === 'earth' ? [key, 'iss'] : [key]), ...Object.keys(galaxyDestinations)].map(destinationButton);
 searchPanel.querySelector('.search-results').replaceChildren(...destinations);
 const earthTerrain = await loadEarthTerrain();
 const terrains = await loadSurfaceTerrains(earthTerrain);
@@ -210,6 +228,7 @@ const dockingAim = { x: 0, y: 0 };
 let started = false;
 let startingSite = 'earth';
 let stationOrbit = null;
+const stationHomePosition = new Vector3();
 let target = 'earth';
 let cruiseSpeed = defaultCruiseSpeed;
 let autoCruiseEnabled = false;
@@ -329,7 +348,7 @@ function systemHeading(systemKey) {
   if (systemKey === 'sun') return ['Solar System', ''];
   const world = worlds[systemKey];
   const distance = formatter.format(world.sky.distanceLy) + ' ly';
-  return [world.blackHole ? 'Galactic center' : world.name + ' system', distance];
+  return [world.blackHole ? 'Galactic center' : world.sky.galaxy ? world.name + ' · ' + world.sky.galaxy : world.name + ' system', distance];
 }
 
 function moonCountLabel(count) {
@@ -602,7 +621,7 @@ function updateFlightStatus() {
     else if (destination && isDeparting()) status = 'Setting course for ' + destination.name;
     else if (destination && avoidingBody) status = 'Steering around ' + avoidingBody.name;
     else if (destination) status = 'Flying to ' + destination.name;
-    else if (viewingBody === galaxyDestination) status = 'Viewing the Milky Way from 140,000 light-years';
+    else if (galaxyViews.has(viewingBody)) status = viewingBody.status;
     else if (viewingBody) status = 'Holding near ' + viewingBody.name;
     else if (landingBody) status = 'Landing on ' + landingBody.name;
     else if (liftoffBody) status = 'Lifting off from ' + liftoffBody.name;
@@ -657,17 +676,17 @@ async function beginCourse(key, expeditionStep = null) {
   const body = flightTargets[key];
   const rendezvous = key === 'iss' ? docking.rendezvous : null;
   const approach = expeditionStep ? expeditionProgress.approachPosition(expeditionStep, expeditionSite)
-    : key === 'milky-way' ? galaxyViewpointPosition() : null;
+    : galaxyDestinations[key] ? galaxyViewpointPosition(key) : null;
   viewDirection.subVectors(rendezvous?.position ?? approach ?? body.position, flight.position).normalize();
   if (!viewDirection.lengthSq()) viewDirection.set(0, 0, -1).applyQuaternion(orientation);
-  viewMatrix.lookAt(origin, viewDirection, body === galaxyDestination ? galacticNorth : worldUp);
+  viewMatrix.lookAt(origin, viewDirection, galaxyViews.has(body) ? galacticNorth : worldUp);
   goal.setFromRotationMatrix(viewMatrix);
   departureStart.copy(orientation);
   guidedGoalValid = false;
   const berthTurn = rendezvous ? QUINTIC_PEAK_RATE * goal.angleTo(rendezvous.orientation) / MAX_GUIDED_TURN_RATE / RENDEZVOUS_TURN_SPAN : 0;
   try {
     flight.startCourse(body, rendezvous || approach ? 0 : scene.viewingRadius(key), orientation.angleTo(goal), rendezvous, approach,
-      body === galaxyDestination ? galaxyDeparture : null, berthTurn);
+      galaxyViews.has(body) ? galaxyDeparture : null, berthTurn);
     expeditionApproach = expeditionStep;
   } catch (error) {
     console.error(error);
@@ -1047,9 +1066,9 @@ function resetFlight() {
   resetDockedView();
   dockedView.blend = 1;
   const atStation = startingSite === 'iss';
-  const atGalaxy = startingSite === 'milky-way';
-  const startBody = atStation ? 'earth' : atGalaxy ? 'sgr-a' : startingSite;
-  const startTarget = atGalaxy ? galaxyDestination : bodies[startBody];
+  const atGalaxy = galaxyDestinations[startingSite];
+  const startBody = atStation ? 'earth' : atGalaxy ? atGalaxy.anchor : startingSite;
+  const startTarget = atGalaxy ?? bodies[startBody];
   walk.leave(orientation);
   recenterWorld(bodies.sun);
   stationOrbit ??= createFlight();
@@ -1057,7 +1076,7 @@ function resetFlight() {
   docking.updateRendezvous(stationOrbit);
   for (const [, terrain] of terrainEntries) terrain.resetRotation();
   recenterWorld(systemAt(bodies[startBody].position));
-  if (atGalaxy) flight.holdAt(galaxyViewpointPosition(), galaxyDestination);
+  if (atGalaxy) flight.holdAt(galaxyViewpointPosition(startingSite), atGalaxy);
   else flight.reset(startingSite);
   expeditionProgress.stop();
   expeditionApproach = null;
@@ -1072,7 +1091,7 @@ function resetFlight() {
   hideCruiseSpeed();
   rearView = false;
   setView(true);
-  selectTarget(atGalaxy ? 'milky-way' : startBody);
+  selectTarget(atGalaxy ? startingSite : startBody);
   viewDirection.subVectors(startTarget.position, flight.position).normalize();
   viewMatrix.lookAt(origin, viewDirection, atGalaxy ? galacticNorth : worldUp);
   goal.setFromRotationMatrix(viewMatrix);
@@ -1208,7 +1227,7 @@ function updateMarker() {
   targetTag.hidden = !targetSelected || !!openPanel;
   if (targetTag.hidden) return;
   const marker = target === 'iss' ? scene.pointMarker(stationOrbit.position, true)
-    : target === 'milky-way' ? scene.pointMarker(galaxyDestination.position) : scene.marker(target);
+    : galaxyDestinations[target] ? scene.pointMarker(galaxyDestinations[target].position) : scene.marker(target);
   let label = flightTargets[target].name;
   if (marker.blocker) label += ' · behind ' + marker.blocker.name;
   else if (marker.behind) label += ' · behind you';
@@ -1538,12 +1557,12 @@ function updateFlight(seconds) {
   const arrivedAtStation = arrived && flight.viewingBody === stationDestination;
   if (touchedDown || arrived) {
     if (arrivedAtStation) setManualCruiseSpeed(dockingCruiseSpeed);
-    else cruiseSpeed = flight.viewingBody === galaxyDestination ? galaxyCruiseSpeed : arrivalCruiseSpeed;
+    else cruiseSpeed = galaxyViews.has(flight.viewingBody) ? galaxyCruiseSpeed : arrivalCruiseSpeed;
     if (autoCruiseEnabled) enableAutoCruise();
     showCruiseSpeed();
   }
   if (wasGuided && !flight.contactBody) {
-    const up = (flight.destination ?? flight.viewingBody) === galaxyDestination ? galacticNorth : worldUp;
+    const up = galaxyViews.has(flight.destination ?? flight.viewingBody) ? galacticNorth : worldUp;
     if (flight.destination && flight.viewTurn) setTurningGoal(flight.viewTurn, up);
     else {
       viewMatrix.lookAt(origin, flight.heading, up);
@@ -1597,7 +1616,8 @@ function updateFlight(seconds) {
   else if (flight.liftoffBody) response.landed = 1 - surfaceProgress ** 2 * (3 - 2 * surfaceProgress);
   else response.landed *= Math.exp(-2.5 * seconds);
   response.liftThrust = flight.liftoffBody ? Math.sin(Math.PI * surfaceProgress) : 0;
-  if (!flight.destination) recenterWorld();
+  const destinationPlace = flight.destination === stationDestination ? bodies.earth : flight.destination;
+  if (!destinationPlace || systemAt(flight.position) === systemAt(destinationPlace.position)) recenterWorld();
 }
 
 function setTurningGoal({ base, turn, progress }, up) {
@@ -1976,6 +1996,7 @@ export const launchSites = [
     group: bodies[key].host ? 'Other stars' : 'Solar System',
   })),
   { key: 'milky-way', label: 'Milky Way overview', group: 'Deep space' },
+  { key: 'magellanic-cloud', label: 'Large Magellanic Cloud overview', group: 'Deep space' },
   { key: 'sgr-a', label: 'Sagittarius A* · black hole', group: 'Deep space' },
 ];
 export { setBodyIcon };
@@ -2097,7 +2118,7 @@ function testFpsTick(now) {
 
 function testKeyOf(body) {
   if (!body) return null;
-  return body === stationDestination ? 'iss' : body === galaxyDestination ? 'milky-way' : bodyKeys.get(body) ?? null;
+  return body === stationDestination ? 'iss' : bodyKeys.get(body) ?? Object.keys(galaxyDestinations).find(key => galaxyDestinations[key] === body) ?? null;
 }
 
 function testBody(key) {

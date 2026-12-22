@@ -1,5 +1,8 @@
 import * as THREE from './vendor/three.module.min.js';
 import { LIGHT_YEAR } from './ephemeris.js';
+import {
+  MAGELLANIC_HALF_THICKNESS_LY, MAGELLANIC_RADIUS_LY, magellanicBakeFragment, magellanicLayout, magellanicLight, magellanicSample, magellanicStars,
+} from './magellanic-cloud.js';
 
 export const GALAXY_RADIUS_LY = 60000;
 export const SUN_GALACTIC_RADIUS_LY = 26670;
@@ -11,6 +14,8 @@ const SKY_FADE_END_LY = 8000;
 const GALAXY_FADE_START_LY = 500;
 const GALAXY_FADE_END_LY = 7000;
 const VOLUME_STEPS = 40;
+const MAGELLANIC_VOLUME_STEPS = 28;
+const STARS_RESOLVED_WITHIN_RADII = 4;
 const INSIDE_STEPS = 32;
 const NEAREST_STEP_LY = 1;
 const FARTHEST_FIRST_STEP_LY = 60;
@@ -87,17 +92,55 @@ const volumeVertex = `
     vec3 viewRay = vec3((position.x + projectionMatrix[2][0]) / projectionMatrix[0][0], (position.y + projectionMatrix[2][1]) / projectionMatrix[1][1], -1.0);
     mat3 toFrame = transpose(mat3(modelMatrix));
     rayDirection = toFrame * (transpose(mat3(viewMatrix)) * viewRay);
-    rayOrigin = toFrame * cameraPosition;
+    rayOrigin = toFrame * (cameraPosition - modelMatrix[3].xyz);
     gl_Position = vec4(position.xy, 0.0, 1.0);
   }
 `;
 
-const volumeFragment = `
+const milkyWaySample = `
+  uniform vec2 barAxis;
+  const float CLUSTER_CORE = ${NUCLEAR_CLUSTER_CORE_LY.toFixed(1)};
+  void sampleGalaxy(vec3 p, float stepLength, float footprint, out vec3 emission, out float extinction) {
+    float radius = length(p.xz);
+    float height = p.y;
+    vec4 disk = textureLod(map, p.xz * (0.5 / RADIUS) + 0.5, log2(max(footprint * mapTexels * (0.5 / RADIUS), 1.0)));
+    float clump = 0.35 + 1.3 * clumpNoise(p, 2400.0, 0.0, footprint);
+    if (stepLength < 700.0) {
+      float fine = clumpNoise(p, 310.0, 0.37, footprint);
+      clump *= mix(1.0, 0.3 + 1.4 * fine, 1.0 - smoothstep(150.0, 700.0, stepLength));
+    }
+    float dustClump = clamp(clump * 1.2 - 0.25, 0.0, 3.0);
+    float outerFade = 1.0 - smoothstep(42000.0, 58000.0, radius);
+    emission = vec3(1.0, 0.9, 0.78) * (0.35 * exp(-radius / 11500.0) * outerFade * profile(height, 1000.0))
+      + disk.rgb * disk.rgb * (${ARM_LIGHT_RANGE.toFixed(1)} * profile(height, 350.0) * clump);
+    extinction = disk.a * ${DUST_DEPTH_RANGE.toFixed(2)} * profile(height, 300.0) * dustClump;
+    if (radius > 16000.0 || abs(height) > 6000.0) return;
+
+    vec3 oldStars = vec3(1.0, 0.8, 0.55);
+    vec3 bar = vec3(dot(p.xz, barAxis) / 12500.0, dot(p.xz, vec2(-barAxis.y, barAxis.x)) / 3200.0, height / 1800.0);
+    float bulgeDistance = length(vec3(p.x, height / 0.6, p.z));
+    emission += oldStars * (1.1 / 3190.0 * exp(-dot(bar, bar)) + 2.4 / 2760.0 * exp(-bulgeDistance / 2300.0));
+    if (radius > 3000.0 || abs(height) > 1500.0) return;
+
+    if (stepLength < 50.0) {
+      float tiny = clumpNoise(p, 23.0, 0.71, footprint);
+      clump *= mix(1.0, 0.4 + 1.2 * tiny, 1.0 - smoothstep(12.0, 50.0, stepLength));
+    }
+    float cluster = 1.0 / (1.0 + dot(p, p) / (CLUSTER_CORE * CLUSTER_CORE));
+    float ringOffset = (radius - 330.0) / 130.0;
+    float molecularRing = exp(-ringOffset * ringOffset) * profile(height, 60.0);
+    emission += vec3(1.0, 0.84, 0.62) * (1.5 * exp(-radius / 500.0) * profile(height, 150.0))
+      + vec3(1.0, 0.88, 0.74) * (0.17 * cluster * cluster * sqrt(cluster))
+      + vec3(1.0, 0.42, 0.6) * (0.5 * molecularRing * clump);
+    extinction += 3.0 * molecularRing * dustClump;
+  }
+`;
+
+const volumeFragment = ({ radius, halfThickness, steps, sample }) => `
   uniform sampler2D map;
   uniform sampler3D clumps;
   uniform float fade;
   uniform float exposure;
-  uniform vec2 barAxis;
   uniform float pixelSpread;
   uniform float mapTexels;
   uniform float firstStep;
@@ -105,10 +148,9 @@ const volumeFragment = `
   varying vec3 rayDirection;
   varying vec3 rayOrigin;
 
-  const float RADIUS = ${GALAXY_RADIUS_LY.toFixed(1)};
-  const float HALF_THICKNESS = ${GALAXY_HALF_THICKNESS_LY.toFixed(1)};
-  const float CLUSTER_CORE = ${NUCLEAR_CLUSTER_CORE_LY.toFixed(1)};
-  const int STEPS = ${VOLUME_STEPS};
+  const float RADIUS = ${radius.toFixed(1)};
+  const float HALF_THICKNESS = ${halfThickness.toFixed(1)};
+  const int STEPS = ${steps};
 
   float profile(float height, float scale) {
     float q = height / scale;
@@ -146,40 +188,7 @@ const volumeFragment = `
     return textureLod(clumps, p / period + offset, log2(max(footprint * ${NOISE_SIZE.toFixed(1)} / period, 1.0))).r;
   }
 
-  void sampleGalaxy(vec3 p, float stepLength, float footprint, out vec3 emission, out float extinction) {
-    float radius = length(p.xz);
-    float height = p.y;
-    vec4 disk = textureLod(map, p.xz * (0.5 / RADIUS) + 0.5, log2(max(footprint * mapTexels * (0.5 / RADIUS), 1.0)));
-    float clump = 0.35 + 1.3 * clumpNoise(p, 2400.0, 0.0, footprint);
-    if (stepLength < 700.0) {
-      float fine = clumpNoise(p, 310.0, 0.37, footprint);
-      clump *= mix(1.0, 0.3 + 1.4 * fine, 1.0 - smoothstep(150.0, 700.0, stepLength));
-    }
-    float dustClump = clamp(clump * 1.2 - 0.25, 0.0, 3.0);
-    float outerFade = 1.0 - smoothstep(42000.0, 58000.0, radius);
-    emission = vec3(1.0, 0.9, 0.78) * (0.35 * exp(-radius / 11500.0) * outerFade * profile(height, 1000.0))
-      + disk.rgb * disk.rgb * (${ARM_LIGHT_RANGE.toFixed(1)} * profile(height, 350.0) * clump);
-    extinction = disk.a * ${DUST_DEPTH_RANGE.toFixed(2)} * profile(height, 300.0) * dustClump;
-    if (radius > 16000.0 || abs(height) > 6000.0) return;
-
-    vec3 oldStars = vec3(1.0, 0.8, 0.55);
-    vec3 bar = vec3(dot(p.xz, barAxis) / 12500.0, dot(p.xz, vec2(-barAxis.y, barAxis.x)) / 3200.0, height / 1800.0);
-    float bulgeDistance = length(vec3(p.x, height / 0.6, p.z));
-    emission += oldStars * (1.1 / 3190.0 * exp(-dot(bar, bar)) + 2.4 / 2760.0 * exp(-bulgeDistance / 2300.0));
-    if (radius > 3000.0 || abs(height) > 1500.0) return;
-
-    if (stepLength < 50.0) {
-      float tiny = clumpNoise(p, 23.0, 0.71, footprint);
-      clump *= mix(1.0, 0.4 + 1.2 * tiny, 1.0 - smoothstep(12.0, 50.0, stepLength));
-    }
-    float cluster = 1.0 / (1.0 + dot(p, p) / (CLUSTER_CORE * CLUSTER_CORE));
-    float ringOffset = (radius - 330.0) / 130.0;
-    float molecularRing = exp(-ringOffset * ringOffset) * profile(height, 60.0);
-    emission += vec3(1.0, 0.84, 0.62) * (1.5 * exp(-radius / 500.0) * profile(height, 150.0))
-      + vec3(1.0, 0.88, 0.74) * (0.17 * cluster * cluster * sqrt(cluster))
-      + vec3(1.0, 0.42, 0.6) * (0.5 * molecularRing * clump);
-    extinction += 3.0 * molecularRing * dustClump;
-  }
+  ${sample}
 
   void main() {
     vec3 direction = normalize(rayDirection);
@@ -234,6 +243,7 @@ const compositeFragment = `
 const starVertex = `
   uniform float fade;
   uniform float pixelRatio;
+  uniform float resolvedDistance;
   attribute float size;
   attribute vec3 tint;
   varying vec3 light;
@@ -241,7 +251,8 @@ const starVertex = `
     vec4 view = modelViewMatrix * vec4(position, 1.0);
     float distance = length(view.xyz);
     float near = smoothstep(0.02, 0.4, distance);
-    light = tint * fade * near;
+    float beyond = min(1.0, resolvedDistance / distance);
+    light = tint * fade * near * beyond * beyond;
     gl_Position = projectionMatrix * view;
     gl_PointSize = clamp(size * 70000.0 / distance, 0.8, 3.5) * pixelRatio;
   }
@@ -308,9 +319,11 @@ function createNoiseVolume(size) {
   return texture;
 }
 
-function createStarCloud(count, sense, fade, pixelRatio) {
-  let seed = 26670;
-  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+function seededRandom(seed) {
+  return () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+}
+
+function milkyWayStars(count, sense, random) {
   const clusterCount = Math.round(count * .1);
   const total = count + clusterCount;
   const positions = new Float32Array(total * 3);
@@ -366,12 +379,16 @@ function createStarCloud(count, sense, fade, pixelRatio) {
     tints.set([brightness * (.72 + .28 * warm), brightness * (.8 + .1 * warm), brightness * (1 - .38 * warm)], i * 3);
     sizes[i] = .7 + random() * random() * 1.8;
   }
+  return { positions, tints, sizes };
+}
+
+function createStarCloud({ positions, tints, sizes }, resolvedDistance, fade, pixelRatio) {
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute('tint', new THREE.BufferAttribute(tints, 3));
   geometry.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
   const cloud = new THREE.Points(geometry, new THREE.ShaderMaterial({
-    uniforms: { fade, pixelRatio },
+    uniforms: { fade, pixelRatio, resolvedDistance: { value: resolvedDistance } },
     vertexShader: starVertex, fragmentShader: starFragment,
     transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
   }));
@@ -401,7 +418,15 @@ function fullScreenTriangle(material) {
   return mesh;
 }
 
-export function createGalaxy(renderer, { center, sun, north, rotation, compact }) {
+function clearTransparent(renderer, screenColor) {
+  const alpha = renderer.getClearAlpha();
+  renderer.getClearColor(screenColor);
+  renderer.setClearColor(0x000000, 0);
+  renderer.clear();
+  renderer.setClearColor(screenColor, alpha);
+}
+
+export function createGalaxies(renderer, { center, sun, north, rotation, cloud, tarantula, skyDirection, compact }) {
   const scene = new THREE.Scene();
   const volumeScene = new THREE.Scene();
   const compositeScene = new THREE.Scene();
@@ -409,39 +434,63 @@ export function createGalaxy(renderer, { center, sun, north, rotation, compact }
   const towardSun = new THREE.Vector3().subVectors(sun.position, center.position).projectOnPlane(north).normalize();
   const side = new THREE.Vector3().crossVectors(towardSun, north);
   const sense = Math.sign(side.dot(rotation)) || 1;
-  const frameRotation = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(towardSun, north, side));
-  const frame = new THREE.Group();
-  const volumeFrame = new THREE.Group();
-  frame.quaternion.copy(frameRotation);
-  volumeFrame.quaternion.copy(frameRotation);
-  scene.add(frame);
-  volumeScene.add(volumeFrame);
+  const layout = magellanicLayout(cloud, sun, skyDirection);
 
   const fade = { value: 0 };
   const exposure = { value: 1 };
   const pixelSpread = { value: .001 };
-  const firstStep = { value: NEAREST_STEP_LY };
-  const insideSteps = { value: INSIDE_STEPS };
   const pixelRatio = { value: 1 };
-  const frameInverse = frameRotation.clone().invert();
-  const localCamera = new THREE.Vector3();
-  const size = compact ? 1024 : 2048;
-  const target = new THREE.WebGLRenderTarget(size, size, { generateMipmaps: true, minFilter: THREE.LinearMipmapNearestFilter });
-  target.texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
   const clumps = createNoiseVolume(NOISE_SIZE);
   const volumeTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
   const starTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
   const screenClearColor = new THREE.Color();
 
-  const volume = fullScreenTriangle(new THREE.ShaderMaterial({
-    uniforms: {
-      map: { value: target.texture }, clumps: { value: clumps }, fade, exposure, pixelSpread, firstStep, insideSteps, mapTexels: { value: size },
-      barAxis: { value: new THREE.Vector2(Math.cos(BAR_ANGLE), sense * Math.sin(BAR_ANGLE)) },
+  function addGalaxy({ position, orientation, radius, halfThickness, steps, sample, uniforms, mapSize, bakeFragment, bakeUniforms, stars, lightAt }) {
+    const target = new THREE.WebGLRenderTarget(mapSize, mapSize, { generateMipmaps: true, minFilter: THREE.LinearMipmapNearestFilter });
+    target.texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+    const firstStep = { value: NEAREST_STEP_LY };
+    const insideSteps = { value: INSIDE_STEPS };
+    const volume = fullScreenTriangle(new THREE.ShaderMaterial({
+      uniforms: {
+        map: { value: target.texture }, clumps: { value: clumps }, fade, exposure, pixelSpread, firstStep, insideSteps, mapTexels: { value: mapSize }, ...uniforms,
+      },
+      vertexShader: volumeVertex, fragmentShader: volumeFragment({ radius, halfThickness, steps, sample }),
+      depthTest: false, depthWrite: false,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    }));
+    volume.quaternion.copy(orientation);
+    volumeScene.add(volume);
+    const starCloud = createStarCloud(stars, STARS_RESOLVED_WITHIN_RADII * radius, fade, pixelRatio);
+    starCloud.quaternion.copy(orientation);
+    scene.add(starCloud);
+    return {
+      position, radius, volume, starCloud, firstStep, insideSteps, target, bakeFragment, bakeUniforms, lightAt,
+      inverse: orientation.clone().invert(), offset: new THREE.Vector3(), local: new THREE.Vector3(),
+    };
+  }
+
+  const milkyWay = addGalaxy({
+    position: center.position, orientation: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(towardSun, north, side)),
+    radius: GALAXY_RADIUS_LY, halfThickness: GALAXY_HALF_THICKNESS_LY, steps: VOLUME_STEPS, sample: milkyWaySample,
+    uniforms: { barAxis: { value: new THREE.Vector2(Math.cos(BAR_ANGLE), sense * Math.sin(BAR_ANGLE)) } },
+    mapSize: compact ? 1024 : 2048, bakeFragment, bakeUniforms: { sense: { value: sense } },
+    stars: milkyWayStars(compact ? 20000 : 45000, sense, seededRandom(26670)), lightAt: surroundingLight,
+  });
+  const cloudInverse = layout.rotation.clone().invert();
+  const tarantulaPosition = new THREE.Vector3().subVectors(tarantula.position, cloud.position).divideScalar(LIGHT_YEAR).applyQuaternion(cloudInverse);
+  const barCenter = { value: layout.barCenter };
+  const magellanicCloud = addGalaxy({
+    position: cloud.position, orientation: layout.rotation,
+    radius: MAGELLANIC_RADIUS_LY, halfThickness: MAGELLANIC_HALF_THICKNESS_LY, steps: MAGELLANIC_VOLUME_STEPS, sample: magellanicSample,
+    uniforms: { barCenter },
+    mapSize: compact ? 512 : 1024, bakeFragment: magellanicBakeFragment(galaxyNoise),
+    bakeUniforms: {
+      barCenter, northernArm: { value: layout.northernArm }, southernArm: { value: layout.southernArm }, nebulae: { value: layout.nebulae },
     },
-    vertexShader: volumeVertex, fragmentShader: volumeFragment,
-    depthTest: false, depthWrite: false, blending: THREE.NoBlending,
-  }));
-  volumeFrame.add(volume);
+    stars: magellanicStars(compact ? 8000 : 18000, layout, tarantulaPosition, seededRandom(161700), gaussian), lightAt: point => magellanicLight(point, layout),
+  });
+  const galaxies = [milkyWay, magellanicCloud];
+
   const compositeResolution = { value: new THREE.Vector2(1, 1) };
   compositeScene.add(fullScreenTriangle(new THREE.ShaderMaterial({
     uniforms: { volume: { value: volumeTarget.texture }, starLight: { value: starTarget.texture }, resolution: compositeResolution },
@@ -450,25 +499,26 @@ export function createGalaxy(renderer, { center, sun, north, rotation, compact }
     transparent: true, depthTest: false, depthWrite: false,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   })));
-  frame.add(createStarCloud(compact ? 20000 : 45000, sense, fade, pixelRatio));
 
   function bake() {
-    const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
-      uniforms: { sense: { value: sense } },
-      vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
-      fragmentShader: bakeFragment,
-      depthTest: false, depthWrite: false,
-    }));
-    quad.frustumCulled = false;
-    const bakeScene = new THREE.Scene();
-    bakeScene.add(quad);
     const previous = renderer.getRenderTarget();
-    renderer.setRenderTarget(target);
-    renderer.clear();
-    renderer.render(bakeScene, camera);
+    for (const { target, bakeFragment: fragmentShader, bakeUniforms: uniforms } of galaxies) {
+      const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+        uniforms,
+        vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+        fragmentShader,
+        depthTest: false, depthWrite: false,
+      }));
+      quad.frustumCulled = false;
+      const bakeScene = new THREE.Scene();
+      bakeScene.add(quad);
+      renderer.setRenderTarget(target);
+      renderer.clear();
+      renderer.render(bakeScene, camera);
+      quad.geometry.dispose();
+      quad.material.dispose();
+    }
     renderer.setRenderTarget(previous);
-    quad.geometry.dispose();
-    quad.material.dispose();
   }
 
   function resize(width, height) {
@@ -485,21 +535,29 @@ export function createGalaxy(renderer, { center, sun, north, rotation, compact }
     skyFade = 1 - THREE.MathUtils.smoothstep(fromSunLy, SKY_FADE_START_LY, SKY_FADE_END_LY);
     camera.position.subVectors(observer, center.position).divideScalar(LIGHT_YEAR);
     camera.quaternion.copy(orientation);
-    firstStep.value = THREE.MathUtils.clamp(FIRST_STEP_FRACTION * camera.position.length(), NEAREST_STEP_LY, FARTHEST_FIRST_STEP_LY);
-    insideSteps.value = Math.ceil(INSIDE_STEPS * Math.log(GALAXY_RADIUS_LY / firstStep.value) / Math.log(GALAXY_RADIUS_LY / NEAREST_STEP_LY));
-    exposure.value = 1 / (1 + 2 * surroundingLight(localCamera.copy(camera.position).applyQuaternion(frameInverse)));
+    let light = 0;
+    for (const galaxy of galaxies) {
+      const { offset, local, firstStep, insideSteps, volume, starCloud } = galaxy;
+      volume.position.subVectors(galaxy.position, center.position).divideScalar(LIGHT_YEAR);
+      starCloud.position.copy(volume.position);
+      offset.subVectors(observer, galaxy.position).divideScalar(LIGHT_YEAR);
+      const distance = offset.length();
+      volume.renderOrder = -distance;
+      firstStep.value = THREE.MathUtils.clamp(FIRST_STEP_FRACTION * distance, NEAREST_STEP_LY, FARTHEST_FIRST_STEP_LY);
+      insideSteps.value = Math.ceil(INSIDE_STEPS * Math.log(galaxy.radius / firstStep.value) / Math.log(GALAXY_RADIUS_LY / NEAREST_STEP_LY));
+      light += galaxy.lightAt(local.copy(offset).applyQuaternion(galaxy.inverse));
+    }
+    exposure.value = 1 / (1 + 2 * light);
   }
 
   function draw() {
     const previous = renderer.getRenderTarget();
     renderer.setRenderTarget(volumeTarget);
+    clearTransparent(renderer, screenClearColor);
     pixelSpread.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / volumeTarget.height;
     renderer.render(volumeScene, camera);
     renderer.setRenderTarget(starTarget);
-    renderer.getClearColor(screenClearColor);
-    renderer.setClearColor(0x000000);
-    renderer.clear();
-    renderer.setClearColor(screenClearColor);
+    clearTransparent(renderer, screenClearColor);
     renderer.render(scene, camera);
     renderer.setRenderTarget(previous);
     renderer.render(compositeScene, camera);
@@ -507,6 +565,7 @@ export function createGalaxy(renderer, { center, sun, north, rotation, compact }
 
   function drawFace(faceCamera, faceSize) {
     pixelSpread.value = 2 / faceSize;
+    clearTransparent(renderer, screenClearColor);
     renderer.render(volumeScene, faceCamera);
     renderer.render(scene, faceCamera);
   }
@@ -515,6 +574,6 @@ export function createGalaxy(renderer, { center, sun, north, rotation, compact }
     scene, volumeScene, compositeScene, targets: [volumeTarget, starTarget], camera, bake, update, draw, drawFace, resize, pixelRatio,
     get visible() { return fade.value > 0; },
     get skyFade() { return skyFade; },
-    textures: [target.texture, clumps],
+    textures: [...galaxies.map(({ target }) => target.texture), clumps],
   };
 }

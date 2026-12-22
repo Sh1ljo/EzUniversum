@@ -1,10 +1,10 @@
 import { worlds as catalog, worldOrder, mapFile, worldAsset } from './world-catalog.js';
 import { surfaceOrientation } from './world-orientation.js';
 import * as THREE from './vendor/three.module.min.js';
-import { atmosphereScales, bodies, firstContact, galacticNorth, galacticRotation, lightSource } from './flight.js';
+import { atmosphereScales, bodies, firstContact, galacticNorth, galacticRotation, largeMagellanicCloud, lightSource, skyDirection } from './flight.js';
 import { ASTRONOMICAL_UNIT, PARSEC } from './ephemeris.js';
 import { createBlackHole } from './black-hole.js';
-import { createGalaxy } from './galaxy.js';
+import { createGalaxies } from './galaxy.js';
 import { createShip, shipModelKmPerUnit } from './ship.js';
 import { createSurfaceMesh } from './surface-mesh.js';
 import { crossRotation, crossSpanKm, detailSpanKm, rockyKeys } from './rocky-terrain.js';
@@ -148,7 +148,8 @@ const sunFragment = `
     float flareSite = smoothstep(0.8, 0.9, noise(n * 9.0 + floor(flareCycle) * 1.7)) * activeRegions;
     float flare = activity * activity * flareSite * flarePulse;
     float brightness = 1.28 + granules * 0.17 * detail + supergranules * 0.08 + faculae * 0.4 + flare * 2.5;
-    vec3 limbDarkening = pow(vec3(0.05 + 0.95 * mu), vec3(0.38, 0.66, 1.1));
+    float hotStar = clamp((photosphereColor.b - photosphereColor.r) * 3.0, 0.0, 1.0);
+    vec3 limbDarkening = pow(vec3(0.05 + 0.95 * mu), mix(vec3(0.38, 0.66, 1.1), vec3(0.34, 0.3, 0.24), hotStar));
     vec3 photosphere = photosphereColor * limbDarkening * brightness;
     photosphere *= mix(vec3(1.0), vec3(0.66, 0.44, 0.27), penumbra);
     photosphere *= mix(vec3(1.0), vec3(0.3, 0.17, 0.1), umbra);
@@ -407,8 +408,9 @@ export async function createScene(viewport, terrains) {
   const camera = new THREE.PerspectiveCamera(54, 1, .0005, 1e15);
   const skyCamera = new THREE.PerspectiveCamera(54, 1, 1, 2000);
   const compactGalaxy = Math.min(viewport.clientWidth, viewport.clientHeight) <= 600 || navigator.deviceMemory <= 4;
-  const galaxy = createGalaxy(renderer, {
-    center: bodies['sgr-a'], sun: bodies.sun, north: galacticNorth, rotation: galacticRotation, compact: compactGalaxy,
+  const galaxy = createGalaxies(renderer, {
+    center: bodies['sgr-a'], sun: bodies.sun, north: galacticNorth, rotation: galacticRotation,
+    cloud: largeMagellanicCloud, tarantula: bodies.r136a1, skyDirection, compact: compactGalaxy,
   });
   const worldCameras = [camera, skyCamera, galaxy.camera];
   const shipCamera = new THREE.PerspectiveCamera(42, 1, .012, 30);

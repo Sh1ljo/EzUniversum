@@ -27,6 +27,7 @@ export function catalogOrder(definitions) {
     if (world.sky && (world.parent || world.orbit || world.host)) fail('a body placed by sky position has no orbit, parent or host');
     if (world.sky && ![world.sky.rightAscension, world.sky.declination].every(Number.isFinite)) fail('sky needs rightAscension and declination');
     if (world.sky && !(world.sky.distanceLy > 0)) fail('sky needs a positive distanceLy');
+    if (world.sky?.galaxy !== undefined && (typeof world.sky.galaxy !== 'string' || !world.sky.galaxy)) fail('sky galaxy must be a name');
     if (world.host && (!definitions[world.host]?.sky || world.parent)) fail('host must name a body placed by sky position');
     if (world.host && (Array.isArray(world.orbit) || !(world.orbit?.periodDays > 0))) fail('a hosted planet needs a circular orbit with periodDays');
     if (world.host && world.lockedTo !== world.host) fail('a hosted planet must be locked to its host');

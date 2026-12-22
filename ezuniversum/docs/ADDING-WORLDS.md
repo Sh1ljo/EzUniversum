@@ -110,7 +110,7 @@ A star is placed by its sky position instead of an orbit, and its planets orbit 
 
 | Field | Meaning |
 | --- | --- |
-| `sky` | J2000 right ascension and declination in degrees, and distance from the Sun in light-years |
+| `sky` | J2000 right ascension and declination in degrees, and distance from the Sun in light-years. An optional `galaxy` name, for a star outside the Milky Way, appears beside the star's name in the location readout |
 | `absoluteMagnitude` | Absolute visual magnitude; sets the star's point brightness and the light its planets reflect |
 | `photosphere` | Linear RGB tint of the star's surface and corona; derive it from the effective temperature as described in the flight guide |
 | `activity` | Optional magnetic activity from 0 (Sun-like) to 1 (flare-prone red dwarf); spreads and enlarges starspots and adds flares |

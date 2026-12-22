@@ -512,7 +512,177 @@ function wasp76b(x, y, z) {
   return [...scale(gas, .96 + .08 * fine), 0];
 }
 
-const painters = { 'proxima-b': proximaB, 'trappist-1e': trappist1e, 'trappist-1f': trappist1f, 'hd-189733b': hd189733b, 'k2-141b': k2141b, 'lhs-1140b': lhs1140b, 'k2-18b': k218b, 'cancri-55e': cancri55e, 'wasp-76b': wasp76b };
+function barnardB(x, y, z) {
+  const [wx, wy, wz] = warped(x, y, z, 1.6, .18, 801);
+  const provinces = fbm(wx * 1.4, wy * 1.4, wz * 1.4, 7, 803);
+  const plains = smoothstep(.02, .22, fbm(wx * 1.9, wy * 1.9, wz * 1.9, 5, 805));
+  const wrinkles = smoothstep(.6, .95, ridged(wx * 5, wy * 5, wz * 5, 4, 807)) * plains;
+  const preserved = 1 - .75 * plains;
+  let height = provinces * 1500 * (1 - .7 * plains) - 500 * plains + wrinkles * 260;
+  height += craters(x, y, z, 3.2, .4, 809).height * 3200 * (1 - .4 * plains);
+  let fresh = crater.fresh;
+  height += craters(x, y, z, 9, .55, 815).height * 1700 * preserved;
+  fresh = Math.max(fresh, crater.fresh * .9);
+  height += craters(x, y, z, 27, .6, 821).height * 760 * preserved;
+  fresh = Math.max(fresh, crater.fresh);
+  height += craters(x, y, z, 85, .6, 827).height * 260 + fbm(x * 90, y * 90, z * 90, 4, 833) * 90;
+
+  let rock = mix([112, 92, 82], [158, 132, 114], smoothstep(-.6, .6, provinces + .5 * fbm(x * 7, y * 7, z * 7, 6, 835)));
+  rock = mix(rock, [86, 70, 66], plains * .75);
+  rock = mix(rock, [130, 88, 68], smoothstep(.1, .5, fbm(x * 3, y * 3, z * 3, 5, 837)) * .4);
+  rock = mix(rock, [118, 98, 88], wrinkles * .5);
+  rock = mix(rock, [214, 190, 168], fresh * .6);
+  return [...scale(rock, .84 + .32 * (.5 + .5 * fbm(x * 55, y * 55, z * 55, 4, 839))), height];
+}
+
+function gj367b(x, y, z) {
+  const day = x;
+  const [wx, wy, wz] = warped(x, y, z, 1.8, .16, 851);
+  const shoreline = .8 + .07 * fbm(wx * 3, wy * 3, wz * 3, 5, 853);
+  const melt = smoothstep(shoreline - .012, shoreline + .012, day);
+  const plates = cellular(wx * 3.4, wy * 3.4, wz * 3.4, 855);
+  const plateId = plates.id;
+  const seam = smoothstep(.05, .005, plates.gap);
+  const scarp = smoothstep(.16, .02, plates.gap);
+  const relief = fbm(wx * 2.2, wy * 2.2, wz * 2.2, 7, 857);
+  let crust = 420 + 900 * plateId + 700 * Math.abs(relief) + scarp * 500 - seam * 900;
+  crust += craters(x, y, z, 6, .35, 859).height * 1500;
+  let fresh = crater.fresh;
+  crust += craters(x, y, z, 24, .5, 865).height * 560 + fbm(x * 90, y * 90, z * 90, 4, 871) * 80;
+  fresh = Math.max(fresh, crater.fresh);
+  const height = lerp(Math.max(crust, 25), 0, melt);
+
+  const oxide = smoothstep(.0, .5, fbm(wx * 2.6, wy * 2.6, wz * 2.6, 6, 873));
+  let metal = mix([74, 74, 80], [128, 124, 124], .5 * plateId + .5 * (.5 + .5 * fbm(x * 6, y * 6, z * 6, 6, 875)));
+  metal = mix(metal, [120, 64, 44], oxide * .7);
+  metal = mix(metal, [54, 40, 40], smoothstep(.2, .6, fbm(x * 4, y * 4, z * 4, 5, 877)) * .5);
+  metal = mix(metal, [198, 194, 190], fresh * .55 + smoothstep(.75, .95, ridged(x * 18, y * 18, z * 18, 3, 879)) * .25);
+  const heat = smoothstep(.2, .85, day);
+  metal = mix(metal, [92, 34, 22], heat * .45);
+  metal = mix(metal, [255, 122, 36], seam * smoothstep(.25, .7, day) * .9);
+  metal = scale(metal, .86 + .28 * (.5 + .5 * fbm(x * 70, y * 70, z * 70, 4, 881)));
+
+  const slag = cellular(wx * 30, wy * 30, wz * 30, 883);
+  let liquid = mix([232, 104, 34], [255, 196, 108], smoothstep(shoreline, 1, day));
+  liquid = mix(liquid, [255, 232, 176], smoothstep(.55, .95, ridged(wx * 9, wy * 9, wz * 9, 4, 889)) * .5);
+  liquid = mix(liquid, [70, 38, 32], (slag.id < .3 ? smoothstep(.02, .1, slag.gap) : 0) * .85);
+  return [...mix(metal, liquid, melt), height];
+}
+
+function trappist1b(x, y, z) {
+  const day = x;
+  const [wx, wy, wz] = warped(x, y, z, 1.7, .24, 901);
+  const broad = fbm(wx * 1.3, wy * 1.3, wz * 1.3, 7, 903);
+  const flows = fbm(wx * 4 + broad, wy * 4, wz * 4 - broad, 7, 905);
+  const rifts = smoothstep(.72, .96, ridged(wx * 3.1, wy * 3.1, wz * 3.1, 5, 907));
+  let height = broad * 2600 + Math.round(flows * 6) / 6 * 420 - rifts * 900;
+  const vents = cellular(x * 5, y * 5, z * 5, 909);
+  const shield = vents.id > .62 ? smoothstep(.42, 0, vents.nearest) : 0;
+  const caldera = shield ? smoothstep(.07, .04, vents.nearest) : 0;
+  height += shield * shield * 4200 - caldera * 1500;
+  height += craters(x, y, z, 14, .22, 913).height * 900 + craters(x, y, z, 46, .3, 919).height * 320;
+  height += fbm(x * 85, y * 85, z * 85, 4, 925) * 130;
+
+  let basalt = mix([44, 39, 40], [92, 80, 74], smoothstep(-.6, .7, flows + .4 * fbm(x * 9, y * 9, z * 9, 5, 927)));
+  basalt = mix(basalt, [72, 80, 62], smoothstep(.1, .5, fbm(x * 2.4, y * 2.4, z * 2.4, 5, 929)) * .5);
+  basalt = mix(basalt, [28, 25, 28], rifts * .8);
+  const halo = shield * smoothstep(-.2, .4, fbm(x * 14, y * 14, z * 14, 4, 931));
+  basalt = mix(basalt, [176, 132, 72], halo * .5);
+  basalt = mix(basalt, [30, 24, 26], caldera * .8);
+  basalt = mix(basalt, [118, 84, 66], smoothstep(.3, .95, day) * .3);
+  return [...scale(basalt, .82 + .36 * (.5 + .5 * fbm(x * 60, y * 60, z * 60, 4, 933))), height];
+}
+
+function temperateWorld(x, y, z, { salt, land, liquidFrom, rockAt, waterColors, cloudShare }) {
+  const day = x;
+  const coast = smoothstep(-30, 30, land);
+  const temperature = day + .12 * fbm(x * 2, y * 2, z * 2, 4, salt);
+  const liquid = smoothstep(liquidFrom, liquidFrom + .14, temperature);
+  const relief = land + fbm(x * 80, y * 80, z * 80, 4, salt + 2) * 110;
+  const height = Math.max(0, relief) * coast + (1 - liquid) * 4 * (1 - coast);
+
+  const lapse = temperature - Math.max(0, land) / 14000;
+  const rock = scale(rockAt(lapse), .86 + .28 * (.5 + .5 * fbm(x * 60, y * 60, z * 60, 4, salt + 4)));
+  const snow = smoothstep(liquidFrom + .04, liquidFrom - .28, lapse + .16 * fbm(x * 6, y * 6, z * 6, 5, salt + 6));
+  const ground = mix(rock, [232, 238, 246], snow);
+  const water = scale(mix(waterColors[0], waterColors[1], smoothstep(0, 2200, -land)), .94 + .12 * (.5 + .5 * fbm(x * 30, y * 30, z * 30, 3, salt + 8)));
+  const floes = cellular(x * 80, y * 80, z * 80, salt + 10);
+  const marginal = smoothstep(liquidFrom - .12, liquidFrom, temperature);
+  const openLead = Math.max(smoothstep(.06, .01, floes.gap) * (.15 + .6 * marginal), floes.id < marginal * .8 ? .8 : 0);
+  let seaIce = mix([226, 235, 245], [188, 206, 226], .5 + .5 * fbm(x * 9, y * 9, z * 9, 5, salt + 14));
+  seaIce = mix(seaIce, water, openLead);
+  let surface = mix(mix(seaIce, water, liquid), ground, coast);
+
+  const [, cy, cz] = aroundAxis(x, y, z, 1, 0, 0, 1.6 * (1 - day));
+  const cloudField = fbm(x * 5, cy * 5, cz * 5, 7, salt + 16) + .35 * fbm(x * 18, y * 18, z * 18, 4, salt + 18);
+  const deck = smoothstep(.1, .8, day) * smoothstep(.08, .6, cloudField);
+  surface = mix(surface, [244, 246, 250], deck * cloudShare * (1 - coast * .4));
+  return [...surface, height];
+}
+
+function toi700d(x, y, z) {
+  const [wx, wy, wz] = warped(x, y, z, 1.4, .3, 951);
+  const continents = fbm(wx * 1.25, wy * 1.25, wz * 1.25, 8, 954);
+  const ranges = ridged(wx * 2.6, wy * 2.6, wz * 2.6, 7, 956) * smoothstep(0, .35, continents);
+  const land = continents * 4600 + ranges * 3400 + 250;
+  return temperateWorld(x, y, z, {
+    salt: 960, land, liquidFrom: -.12, cloudShare: .55, waterColors: [[38, 112, 122], [10, 40, 78]],
+    rockAt: lapse => {
+      let rock = mix([128, 116, 82], [186, 156, 108], .5 + .5 * fbm(x * 5, y * 5, z * 5, 6, 980));
+      rock = mix(rock, [88, 98, 62], smoothstep(.0, .45, fbm(x * 3.2, y * 3.2, z * 3.2, 5, 982)) * smoothstep(1600, 100, land) * .75);
+      rock = mix(rock, [202, 170, 122], smoothstep(.5, .95, lapse) * .6);
+      return mix(rock, [104, 90, 80], smoothstep(.2, .7, ranges) * .7);
+    },
+  });
+}
+
+function kepler186f(x, y, z) {
+  const [wx, wy, wz] = warped(x, y, z, 1.7, .2, 1001);
+  const continents = fbm(wx * 1.6, wy * 1.6, wz * 1.6, 8, 1004);
+  const ranges = ridged(wx * 3.4, wy * 3.4, wz * 3.4, 7, 1006) * smoothstep(.05, .4, continents);
+  const land = continents * 4200 + ranges * 2600 - 150;
+  return temperateWorld(x, y, z, {
+    salt: 1010, land, liquidFrom: .46, cloudShare: .4, waterColors: [[46, 84, 104], [16, 34, 62]],
+    rockAt: lapse => {
+      let rock = mix([112, 74, 62], [150, 112, 90], .5 + .5 * fbm(x * 5, y * 5, z * 5, 6, 1030));
+      rock = mix(rock, [116, 40, 38], smoothstep(-.1, .4, fbm(x * 4, y * 4, z * 4, 5, 1032)) * smoothstep(1500, 60, land) * smoothstep(.3, .7, lapse) * .85);
+      return mix(rock, [92, 86, 88], smoothstep(.2, .7, ranges) * .7);
+    },
+  });
+}
+
+function bandedGas(x, y, z, { salt, bandCount, turbulence, dark, light, accent, hotColor, nightFilter, contrast }) {
+  const flowX = fbm(x * 2.1, y * 6, z * 2.1, 5, salt);
+  const flowY = fbm(x * 2.1 + 4.7, y * 6 + 1.9, z * 2.1, 5, salt + 2);
+  const zonal = Math.sin(y * bandCount + turbulence * flowY + .8 * fbm(1.3, y * 5, 2.7, 4, salt + 4));
+  const streaks = fbm(x * 2.5 + flowX, y * 20 + 2.4 * flowY, z * 2.5 + flowX, 7, salt + 6);
+  const fine = fbm(x * 9 + flowX, y * 42 + 4 * flowY, z * 9 + flowX, 5, salt + 8);
+  let gas = mix(dark, light, smoothstep(-1, 1, contrast * (zonal * .75 + streaks * .7)));
+  gas = mix(gas, accent, smoothstep(.2, .8, streaks + .4 * fine) * .45 * contrast);
+  const [hot] = aroundAxis(x, y, z, 0, 1, 0, -.5);
+  gas = mix(gas, hotColor, smoothstep(.35, 1, hot) * .4);
+  gas = mix(gas, tint(gas, nightFilter), smoothstep(.1, -.5, x) * .7);
+  gas = scale(gas, 1 - .22 * smoothstep(.7, .98, Math.abs(y)));
+  return [...scale(gas, .97 + .06 * fine * contrast), 0];
+}
+
+const pegasi51b = (x, y, z) => bandedGas(x, y, z, {
+  salt: 1201, bandCount: 13, turbulence: 1.6, contrast: 1, dark: [142, 84, 58], light: [236, 204, 164], accent: [250, 236, 208], hotColor: [255, 226, 176], nightFilter: [.62, .52, .56],
+});
+const gj1214b = (x, y, z) => bandedGas(x, y, z, {
+  salt: 1221, bandCount: 6, turbulence: 2.4, contrast: .5, dark: [150, 160, 188], light: [226, 228, 236], accent: [246, 240, 236], hotColor: [250, 240, 226], nightFilter: [.72, .74, .86],
+});
+const wasp39b = (x, y, z) => bandedGas(x, y, z, {
+  salt: 1241, bandCount: 9, turbulence: 2.2, contrast: .85, dark: [168, 104, 44], light: [240, 200, 116], accent: [228, 214, 150], hotColor: [255, 220, 140], nightFilter: [.6, .44, .42],
+});
+const tres2b = (x, y, z) => bandedGas(x, y, z, {
+  salt: 1261, bandCount: 11, turbulence: 1.5, contrast: 1, dark: [9, 7, 9], light: [27, 20, 22], accent: [44, 18, 14], hotColor: [92, 26, 14], nightFilter: [.8, .6, .6],
+});
+
+const painters = { 'proxima-b': proximaB, 'trappist-1e': trappist1e, 'trappist-1f': trappist1f, 'hd-189733b': hd189733b, 'k2-141b': k2141b, 'lhs-1140b': lhs1140b, 'k2-18b': k218b, 'cancri-55e': cancri55e, 'wasp-76b': wasp76b,
+  'barnard-b': barnardB, 'gj-367b': gj367b, 'trappist-1b': trappist1b, 'toi-700d': toi700d, 'kepler-186f': kepler186f,
+  'pegasi-51b': pegasi51b, 'gj-1214b': gj1214b, 'wasp-39b': wasp39b, 'tres-2b': tres2b,
+};
 
 function paintRows({ key, kind, width, height, rowStart, rowEnd, elevationOffset }) {
   const paint = painters[key];

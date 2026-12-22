@@ -5,9 +5,10 @@ import { rollHeading, steerByDrag } from '../dist/steering.js';
 import { screenBearing } from '../dist/scene.js';
 import { berthFootPad, berthSeat, createDocking, createStationFrame, shipModelKmPerUnit, stationBerths, stationDestination, stationModelKmPerMeter, undockingSeconds } from '../dist/docking.js';
 import { gearMounts, gearClearance } from '../dist/ship.js';
-import { approachSpeedLimit, AUTO_CRUISE_GAP_SECONDS, autoCruiseTarget, AUTO_THROTTLE_SECONDS, MIN_AUTO_CRUISE_SPEED, stepAutoCruise, bodies, createFlight, firstContact, gravityAt, HOME, MAX_ALIGNMENT_SECONDS, MAX_ARRIVAL_PHASE, MAX_AUTO_CRUISE_SPEED, MAX_CRUISE_SPEED, MAX_SWING_SECONDS, MAX_TRIP_DURATION, MIN_AUTO_THROTTLE_SPEED, MIN_TRIP_DURATION, nearestBodyAt, orbitStartKeys, recenterOn, SPEED_OF_LIGHT, stationDepartureOffset, systemAt } from '../dist/flight.js';
+import { approachSpeedLimit, AUTO_CRUISE_GAP_SECONDS, autoCruiseTarget, AUTO_THROTTLE_SECONDS, MIN_AUTO_CRUISE_SPEED, stepAutoCruise, bodies, createFlight, firstContact, gravityAt, HOME, largeMagellanicCloud, MAX_ALIGNMENT_SECONDS, MAX_ARRIVAL_PHASE, MAX_AUTO_CRUISE_SPEED, MAX_CRUISE_SPEED, MAX_SWING_SECONDS, MAX_TRIP_DURATION, MIN_AUTO_THROTTLE_SPEED, MIN_TRIP_DURATION, nearestBodyAt, orbitStartKeys, recenterOn, skyDirection, SPEED_OF_LIGHT, stationDepartureOffset, systemAt } from '../dist/flight.js';
 import { encyclopedia, ENCYCLOPEDIA_ORDER, hasEditorialArticle } from '../dist/encyclopedia.js';
-import { ASTRONOMICAL_UNIT, centuriesSinceJ2000, heliocentricPosition, satelliteOrbit } from '../dist/ephemeris.js';
+import { magellanicLayout } from '../dist/magellanic-cloud.js';
+import { ASTRONOMICAL_UNIT, centuriesSinceJ2000, heliocentricPosition, LIGHT_YEAR, satelliteOrbit } from '../dist/ephemeris.js';
 
 const noThrust = new Vector3();
 
@@ -58,6 +59,7 @@ test('the target arrow follows visible, off-screen and rearward bearings', () =>
 
 test('each body attracts the ship with inverse-square acceleration plus the tide of its neighbors, and a black hole with the Paczyński–Wiita pull', () => {
   for (const body of Object.values(bodies)) {
+    recenterOn(systemAt(body.position));
     for (const radii of [2, 3]) {
       const distance = body.radius * radii;
       const position = body.position.clone().add(new Vector3(0, distance, 0));
@@ -76,6 +78,7 @@ test('each body attracts the ship with inverse-square acceleration plus the tide
       assert.ok(acceleration.distanceTo(expected) < 1e-12, body.name);
     }
   }
+  recenterOn(bodies.sun);
 });
 
 test('nearest body lookup matches the closest surface and local terrain altitude', () => {
@@ -876,6 +879,53 @@ test('guidance from directly behind a planet swings gradually around to its sunl
   const viewer = flight.position.clone().sub(bodies.mars.position);
   assert.ok(viewer.angleTo(sunward) <= MAX_ARRIVAL_PHASE + 1e-9);
   assert.ok(Math.max(...speeds) <= MAX_CRUISE_SPEED / 3600);
+});
+
+test('moving the world origin during a guided trip keeps the approach smooth and ends at the viewing distance', () => {
+  recenterOn(bodies.sun);
+  const flight = createFlight();
+  const target = bodies['kepler-186f'];
+  const viewingDistance = target.radius * 3;
+  flight.startCourse(target, viewingDistance);
+  const away = new Vector3();
+  let previous = flight.position.distanceTo(target.position);
+  let shifts = 0;
+  while (flight.destination) {
+    flight.advance(noThrust, 1 / 60);
+    if (systemAt(flight.position) === systemAt(target.position)) {
+      const before = away.subVectors(flight.position, target.position).length();
+      const shift = recenterOn(systemAt(target.position));
+      if (shift) {
+        flight.shiftOrigin(shift);
+        shifts++;
+        assert.ok(Math.abs(flight.position.distanceTo(target.position) - before) <= before * 1e-9);
+      }
+    }
+    const distance = flight.position.distanceTo(target.position);
+    assert.ok(distance <= previous * (1 + 1e-9));
+    previous = distance;
+  }
+  assert.equal(shifts, 1);
+  assert.equal(flight.viewingBody, target);
+  assert.ok(Math.abs(previous - viewingDistance) < 1);
+  recenterOn(bodies.sun);
+});
+
+test('the Large Magellanic Cloud keeps its place through origin moves and its stars sit in its disk', () => {
+  recenterOn(bodies.sun);
+  const home = largeMagellanicCloud.position.clone();
+  const layout = magellanicLayout(largeMagellanicCloud, bodies.sun, skyDirection);
+  for (const key of ['r136a1', 'woh-g64']) {
+    const offset = bodies[key].position.clone().sub(largeMagellanicCloud.position).divideScalar(LIGHT_YEAR);
+    assert.ok(Math.abs(offset.dot(largeMagellanicCloud.north)) < 2, key);
+    assert.ok(offset.length() < 17000, key);
+  }
+  const star = bodies.r136a1.position.clone().sub(largeMagellanicCloud.position).divideScalar(LIGHT_YEAR).applyQuaternion(layout.rotation.clone().invert());
+  assert.ok(Math.hypot(star.x - layout.nebulae[0].x, star.z - layout.nebulae[0].y) < 50);
+  recenterOn(bodies.r136a1);
+  assert.ok(largeMagellanicCloud.position.length() < 17000 * LIGHT_YEAR);
+  recenterOn(bodies.sun);
+  assert.ok(largeMagellanicCloud.position.equals(home));
 });
 
 test('encyclopedia covers every celestial body with highlights, full data, and fun facts', () => {

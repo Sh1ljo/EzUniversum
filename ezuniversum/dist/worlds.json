@@ -1584,6 +1584,60 @@
     "insight": "All seven known planets would fit well inside Mercury’s orbit; the outermost, TRAPPIST-1 h, circles the star in under 19 days.",
     "source": "https://science.nasa.gov/exoplanet-catalog/trappist-1-e/"
   },
+  "trappist-1b": {
+    "name": "TRAPPIST-1 b",
+    "type": "Rocky exoplanet",
+    "radius": 7110,
+    "gravitationalParameter": 547680,
+    "albedo": 0.15,
+    "host": "trappist-1",
+    "lockedTo": "trappist-1",
+    "orbit": {
+      "distanceAU": 0.01154,
+      "periodDays": 1.510826,
+      "longitudeDegrees": 95
+    },
+    "map": "worlds/trappist-1b/surface.webp",
+    "detailMap": "worlds/trappist-1b/detail.webp",
+    "terrain": {
+      "profile": "volcanic",
+      "seed": 2016,
+      "groundColor": [150, 150, 150],
+      "groundTint": "map",
+      "heightmap": "trappist-1b/heightmap.png"
+    },
+    "haze": [0.02, 0.015, 0.015],
+    "beacon": [0.8, 0.58, 0.48],
+    "description": "The innermost of TRAPPIST-1's seven rocky planets. In 2023 the Webb telescope measured the heat of its day side, the first such reading for a planet this small and cool, and found little sign of an atmosphere. This globe illustrates a dark volcanic surface.",
+    "facts": [
+      [
+        "Radius",
+        "1.12 Earths"
+      ],
+      [
+        "Mass",
+        "1.37 Earths"
+      ],
+      [
+        "Year",
+        "1.5 Earth days"
+      ],
+      [
+        "Dayside temperature",
+        "≈ 230 °C (Webb, 15 μm)"
+      ],
+      [
+        "Starlight received",
+        "4 times Earth’s"
+      ],
+      [
+        "Surface map",
+        "Illustrative — no image exists"
+      ]
+    ],
+    "insight": "A second Webb measurement leaves two options open: bare, geologically fresh rock, or a carbon dioxide atmosphere with a warm layer of haze.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/trappist-1-b/"
+  },
   "trappist-1e": {
     "name": "TRAPPIST-1 e",
     "type": "Rocky exoplanet",
@@ -2079,6 +2133,846 @@
     ],
     "insight": "In 2020 the ESPRESSO spectrograph found iron vapor along the planet's evening edge but not its morning edge, the first sign of iron condensing — raining — on the night side of a planet.",
     "source": "https://science.nasa.gov/exoplanet-catalog/wasp-76-b/"
+  },
+  "barnard": {
+    "name": "Barnard's Star",
+    "type": "Red dwarf star",
+    "radius": 128705,
+    "gravitationalParameter": 21499000000,
+    "landable": false,
+    "clearance": 2000,
+    "absoluteMagnitude": 13.23,
+    "photosphere": [1, 0.5, 0.13],
+    "activity": 0.25,
+    "beacon": [1, 0.61, 0.44],
+    "sky": {
+      "rightAscension": 269.44861,
+      "declination": 4.73798,
+      "distanceLy": 5.9574
+    },
+    "description": "The closest single star to the Sun and the second-closest star system after Alpha Centauri. This old, quiet red dwarf in Ophiuchus moves across our sky faster than any other star.",
+    "facts": [
+      [
+        "Spectral type",
+        "M4 V red dwarf"
+      ],
+      [
+        "Mass",
+        "16% of the Sun"
+      ],
+      [
+        "Known planets",
+        "4"
+      ],
+      [
+        "Distance from the Sun",
+        "5.96 light-years"
+      ]
+    ],
+    "insight": "It drifts by the width of the full Moon about every 180 years, the largest proper motion of any known star.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/barnard-b/"
+  },
+  "barnard-b": {
+    "name": "Barnard's Star b",
+    "type": "Rocky exoplanet",
+    "radius": 4587,
+    "gravitationalParameter": 119180,
+    "albedo": 0.1,
+    "host": "barnard",
+    "lockedTo": "barnard",
+    "orbit": {
+      "distanceAU": 0.0229,
+      "periodDays": 3.1542,
+      "longitudeDegrees": 215
+    },
+    "map": "worlds/barnard-b/surface.webp",
+    "detailMap": "worlds/barnard-b/detail.webp",
+    "terrain": {
+      "profile": "craters",
+      "seed": 2024,
+      "groundColor": [150, 150, 150],
+      "groundTint": "map",
+      "heightmap": "barnard-b/heightmap.png"
+    },
+    "haze": [0.02, 0.012, 0.01],
+    "beacon": [0.86, 0.64, 0.5],
+    "description": "A world smaller than Earth that circles the nearest single star in just over three days. It is one of four small planets confirmed there in 2024 and 2025, all too close to the star and too hot for liquid water. Its surface has never been seen; this globe illustrates an airless, cratered rock.",
+    "facts": [
+      [
+        "Minimum mass",
+        "0.30 Earths"
+      ],
+      [
+        "Radius",
+        "≈ 0.72 Earths (estimate)"
+      ],
+      [
+        "Year",
+        "3.2 Earth days"
+      ],
+      [
+        "Equilibrium temperature",
+        "≈ 165 °C"
+      ],
+      [
+        "Discovered",
+        "2024, radial velocity"
+      ],
+      [
+        "Surface map",
+        "Illustrative — no image exists"
+      ]
+    ],
+    "insight": "Its tug moves the star by only about half a meter per second, slower than a walking pace, and the ESPRESSO and MAROON-X spectrographs measured it from Earth.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/barnard-b/"
+  },
+  "gj-367": {
+    "name": "GJ 367",
+    "type": "Red dwarf star",
+    "radius": 317935,
+    "gravitationalParameter": 59853000000,
+    "landable": false,
+    "clearance": 4000,
+    "absoluteMagnitude": 10.28,
+    "photosphere": [1, 0.56, 0.18],
+    "activity": 0.15,
+    "beacon": [1, 0.65, 0.46],
+    "sky": {
+      "rightAscension": 146.12146,
+      "declination": -45.77902,
+      "distanceLy": 30.7
+    },
+    "description": "A red dwarf in the southern constellation Vela, a little under half the mass of the Sun. Three known planets orbit it, and the innermost is one of the densest worlds ever measured.",
+    "facts": [
+      [
+        "Spectral type",
+        "M1 V red dwarf"
+      ],
+      [
+        "Mass",
+        "45% of the Sun"
+      ],
+      [
+        "Known planets",
+        "3"
+      ],
+      [
+        "Distance from the Sun",
+        "30.7 light-years"
+      ]
+    ],
+    "insight": "The International Astronomical Union named this star Añañuca, after a wildflower of the Chilean desert.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/gj-367-b/"
+  },
+  "gj-367b": {
+    "name": "GJ 367 b",
+    "type": "Iron exoplanet",
+    "radius": 4453,
+    "gravitationalParameter": 252310,
+    "albedo": 0.1,
+    "host": "gj-367",
+    "lockedTo": "gj-367",
+    "orbitStart": false,
+    "orbit": {
+      "distanceAU": 0.0071,
+      "periodDays": 0.3219226,
+      "longitudeDegrees": 140
+    },
+    "map": "worlds/gj-367b/surface.webp",
+    "detailMap": "worlds/gj-367b/detail.webp",
+    "terrain": {
+      "profile": "scarps",
+      "seed": 2021,
+      "groundColor": [150, 150, 150],
+      "groundTint": "map",
+      "heightmap": "gj-367b/heightmap.png",
+      "ocean": "magma"
+    },
+    "haze": [0.02, 0.02, 0.02],
+    "beacon": [0.82, 0.76, 0.72],
+    "description": "A sub-Earth almost twice as dense as our planet, dense enough to be mostly iron. It orbits its star in under eight hours, and Webb telescope measurements in 2024 found a dark, hot surface with no thick atmosphere. Its surface has never been seen; this globe illustrates bare metal-rich ground with a molten patch under the star.",
+    "facts": [
+      [
+        "Radius",
+        "0.70 Earths"
+      ],
+      [
+        "Mass",
+        "0.63 Earths"
+      ],
+      [
+        "Density",
+        "10.2 g/cm³ (Earth: 5.5)"
+      ],
+      [
+        "Year",
+        "7.7 hours"
+      ],
+      [
+        "Discovered",
+        "2021, transit"
+      ],
+      [
+        "Surface map",
+        "Illustrative — no image exists"
+      ]
+    ],
+    "insight": "It may be the bare core of a larger planet that lost its rocky mantle in giant collisions, as has been suggested for Mercury.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/gj-367-b/"
+  },
+  "toi-700": {
+    "name": "TOI-700",
+    "type": "Red dwarf star",
+    "radius": 285515,
+    "gravitationalParameter": 55341000000,
+    "landable": false,
+    "clearance": 4000,
+    "absoluteMagnitude": 10.69,
+    "photosphere": [1, 0.55, 0.17],
+    "activity": 0.1,
+    "beacon": [1, 0.63, 0.45],
+    "sky": {
+      "rightAscension": 97.095717,
+      "declination": -65.57861,
+      "distanceLy": 101.52
+    },
+    "description": "A calm red dwarf in the southern constellation Dorado. It hosts four known planets, two of them roughly Earth-sized and in or near the habitable zone.",
+    "facts": [
+      [
+        "Spectral type",
+        "M2.5 V red dwarf"
+      ],
+      [
+        "Mass",
+        "42% of the Sun"
+      ],
+      [
+        "Known planets",
+        "4"
+      ],
+      [
+        "Distance from the Sun",
+        "101.5 light-years"
+      ]
+    ],
+    "insight": "TESS watched this star for eleven months in its first survey and did not see a single white-light flare.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/toi-700-d/"
+  },
+  "toi-700d": {
+    "name": "TOI-700 d",
+    "type": "Rocky exoplanet",
+    "radius": 7295,
+    "gravitationalParameter": 629790,
+    "albedo": 0.3,
+    "host": "toi-700",
+    "lockedTo": "toi-700",
+    "orbit": {
+      "distanceAU": 0.1642,
+      "periodDays": 37.423457,
+      "longitudeDegrees": 250
+    },
+    "map": "worlds/toi-700d/surface.webp",
+    "detailMap": "worlds/toi-700d/detail.webp",
+    "terrain": {
+      "profile": "ridges",
+      "seed": 700,
+      "groundColor": [150, 150, 150],
+      "groundTint": "map",
+      "heightmap": "toi-700d/heightmap.png",
+      "ocean": "water"
+    },
+    "haze": [0.18, 0.24, 0.32],
+    "atmosphere": {
+      "scale": 1.014,
+      "depth": 0.17,
+      "horizon": [0.62, 0.62, 0.6],
+      "day": [0.4, 0.5, 0.66],
+      "dusk": [0.95, 0.52, 0.3]
+    },
+    "waterTint": [0.006, 0.045, 0.06],
+    "beacon": [0.66, 0.76, 0.9],
+    "description": "The first Earth-sized planet the TESS mission found in a star's habitable zone. It receives about 85% of the sunlight Earth gets. No one knows whether it has air or water; this globe illustrates one hopeful case, with a warm sea and dry continents under the star and ice on the night side.",
+    "facts": [
+      [
+        "Radius",
+        "1.14 Earths"
+      ],
+      [
+        "Mass",
+        "≈ 1.6 Earths (estimate)"
+      ],
+      [
+        "Year",
+        "37.4 Earth days"
+      ],
+      [
+        "Starlight received",
+        "85% of Earth’s"
+      ],
+      [
+        "Discovered",
+        "2020, transit"
+      ],
+      [
+        "Surface map",
+        "Illustrative — no image exists"
+      ]
+    ],
+    "insight": "The Spitzer Space Telescope confirmed the planet in one of the last discoveries before its retirement in January 2020.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/toi-700-d/"
+  },
+  "kepler-186": {
+    "name": "Kepler-186",
+    "type": "Red dwarf star",
+    "radius": 363851,
+    "gravitationalParameter": 72195000000,
+    "landable": false,
+    "clearance": 5000,
+    "absoluteMagnitude": 8.89,
+    "photosphere": [1, 0.6, 0.21],
+    "activity": 0.1,
+    "beacon": [1, 0.68, 0.48],
+    "sky": {
+      "rightAscension": 298.65274,
+      "declination": 43.95499,
+      "distanceLy": 579.23
+    },
+    "description": "A red dwarf in Cygnus, about half the width of the Sun, with five known planets. The four inner ones orbit closer to their star than Mercury does to the Sun.",
+    "facts": [
+      [
+        "Spectral type",
+        "M1 V red dwarf"
+      ],
+      [
+        "Mass",
+        "54% of the Sun"
+      ],
+      [
+        "Known planets",
+        "5"
+      ],
+      [
+        "Distance from the Sun",
+        "579 light-years"
+      ]
+    ],
+    "insight": "Kepler watched this patch of Cygnus for four years, looking for stars that dim when a planet crosses in front of them.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/kepler-186-f/"
+  },
+  "kepler-186f": {
+    "name": "Kepler-186 f",
+    "type": "Rocky exoplanet",
+    "radius": 7454,
+    "gravitationalParameter": 681610,
+    "albedo": 0.3,
+    "host": "kepler-186",
+    "lockedTo": "kepler-186",
+    "orbit": {
+      "distanceAU": 0.432,
+      "periodDays": 129.9441,
+      "longitudeDegrees": 65
+    },
+    "map": "worlds/kepler-186f/surface.webp",
+    "detailMap": "worlds/kepler-186f/detail.webp",
+    "terrain": {
+      "profile": "frost",
+      "seed": 186,
+      "groundColor": [150, 150, 150],
+      "groundTint": "map",
+      "heightmap": "kepler-186f/heightmap.png",
+      "ocean": "water"
+    },
+    "haze": [0.2, 0.2, 0.24],
+    "atmosphere": {
+      "scale": 1.014,
+      "depth": 0.2,
+      "horizon": [0.66, 0.56, 0.52],
+      "day": [0.46, 0.46, 0.56],
+      "dusk": [0.98, 0.5, 0.3]
+    },
+    "waterTint": [0.012, 0.03, 0.05],
+    "beacon": [0.84, 0.7, 0.68],
+    "description": "The first Earth-sized planet found in another star's habitable zone. It gets only about a third of the light Earth does, so any seas would sit close to freezing. Its surface has never been seen; this globe illustrates a cold world with a central sea, rust-red lowlands and wide ice sheets.",
+    "facts": [
+      [
+        "Radius",
+        "1.17 Earths"
+      ],
+      [
+        "Mass",
+        "≈ 1.7 Earths (estimate)"
+      ],
+      [
+        "Year",
+        "129.9 Earth days"
+      ],
+      [
+        "Starlight received",
+        "≈ 30% of Earth’s"
+      ],
+      [
+        "Discovered",
+        "2014, transit"
+      ],
+      [
+        "Surface map",
+        "Illustrative — no image exists"
+      ]
+    ],
+    "insight": "At noon its star would look about as bright as the Sun does an hour before sunset on Earth.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/kepler-186-f/"
+  },
+  "pegasi-51": {
+    "name": "51 Pegasi",
+    "type": "Yellow dwarf star",
+    "radius": 827883,
+    "gravitationalParameter": 142000000000,
+    "landable": false,
+    "clearance": 9000,
+    "absoluteMagnitude": 4.5,
+    "photosphere": [1, 0.85, 0.55],
+    "beacon": [1, 0.9, 0.76],
+    "sky": {
+      "rightAscension": 344.36754,
+      "declination": 20.7691,
+      "distanceLy": 50.428
+    },
+    "description": "A Sun-like star in Pegasus, just visible to the naked eye under a dark sky. In 1995 it became the first star like the Sun known to have a planet.",
+    "facts": [
+      [
+        "Spectral type",
+        "G5 V yellow dwarf"
+      ],
+      [
+        "Surface temperature",
+        "≈ 5,490 °C"
+      ],
+      [
+        "Mass",
+        "1.07 Suns"
+      ],
+      [
+        "Distance from the Sun",
+        "50.4 light-years"
+      ]
+    ],
+    "insight": "Its formal name is Helvetios, Latin for the people who lived in Switzerland, home of the astronomers who found its planet.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/51-pegasi-b/"
+  },
+  "pegasi-51b": {
+    "name": "51 Pegasi b",
+    "type": "Hot Jupiter",
+    "radius": 89831,
+    "gravitationalParameter": 77279000,
+    "albedo": 0.3,
+    "landable": false,
+    "host": "pegasi-51",
+    "lockedTo": "pegasi-51",
+    "orbit": {
+      "distanceAU": 0.052,
+      "periodDays": 4.2307966,
+      "longitudeDegrees": 310
+    },
+    "map": "worlds/pegasi-51b/surface.webp",
+    "detailMap": "worlds/pegasi-51b/detail.webp",
+    "haze": [0.26, 0.18, 0.12],
+    "atmosphere": {
+      "scale": 1.015,
+      "day": [0.95, 0.68, 0.42],
+      "dusk": [0.9, 0.42, 0.24],
+      "strength": 0.5
+    },
+    "beacon": [1, 0.84, 0.66],
+    "description": "The first planet found around a Sun-like star. Michel Mayor and Didier Queloz announced it in 1995: a gas giant in a four-day orbit, where no one expected a giant planet to be. The cloud bands here are illustrative.",
+    "facts": [
+      [
+        "Minimum mass",
+        "About half of Jupiter"
+      ],
+      [
+        "Radius",
+        "≈ 1.3 Jupiters (estimate)"
+      ],
+      [
+        "Year",
+        "4.2 Earth days"
+      ],
+      [
+        "Equilibrium temperature",
+        "≈ 1,050 °C"
+      ],
+      [
+        "Discovered",
+        "1995, radial velocity"
+      ],
+      [
+        "Cloud map",
+        "Illustrative — no image exists"
+      ]
+    ],
+    "insight": "The discovery earned Mayor and Queloz a share of the 2019 Nobel Prize in Physics. Its formal name, Dimidium, is Latin for “half”, after its mass in Jupiters.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/51-pegasi-b/"
+  },
+  "gj-1214": {
+    "name": "GJ 1214",
+    "type": "Red dwarf star",
+    "radius": 150410,
+    "gravitationalParameter": 24154000000,
+    "landable": false,
+    "clearance": 2500,
+    "absoluteMagnitude": 14.27,
+    "photosphere": [1, 0.49, 0.12],
+    "activity": 0.3,
+    "beacon": [1, 0.6, 0.43],
+    "sky": {
+      "rightAscension": 258.8314,
+      "declination": 4.96068,
+      "distanceLy": 47.758
+    },
+    "description": "A small red dwarf in Ophiuchus, about a fifth the width of the Sun. Its single known planet is one of the most studied worlds between the sizes of Earth and Neptune.",
+    "facts": [
+      [
+        "Spectral type",
+        "M4 V red dwarf"
+      ],
+      [
+        "Mass",
+        "18% of the Sun"
+      ],
+      [
+        "Known planets",
+        "1"
+      ],
+      [
+        "Distance from the Sun",
+        "47.8 light-years"
+      ]
+    ],
+    "insight": "The star is so small that its planet hides more than 1% of its light in each transit, enough to detect with a 40 cm telescope.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/gj-1214-b/"
+  },
+  "gj-1214b": {
+    "name": "GJ 1214 b",
+    "type": "Sub-Neptune",
+    "radius": 17412,
+    "gravitationalParameter": 3352200,
+    "albedo": 0.5,
+    "landable": false,
+    "host": "gj-1214",
+    "lockedTo": "gj-1214",
+    "orbit": {
+      "distanceAU": 0.01505,
+      "periodDays": 1.580404531,
+      "longitudeDegrees": 35
+    },
+    "map": "worlds/gj-1214b/surface.webp",
+    "detailMap": "worlds/gj-1214b/detail.webp",
+    "haze": [0.3, 0.3, 0.34],
+    "atmosphere": {
+      "scale": 1.03,
+      "day": [0.7, 0.78, 0.95],
+      "dusk": [0.86, 0.62, 0.55],
+      "strength": 0.6
+    },
+    "beacon": [0.88, 0.9, 1],
+    "description": "A hazy planet of a kind the Solar System lacks, larger than Earth and smaller than Neptune. For over a decade its thick, bright haze hid whatever lies below from every telescope. In 2023 the Webb telescope mapped its heat around the whole orbit and found signs of water vapor or other heavy gases. The haze patterns here are illustrative.",
+    "facts": [
+      [
+        "Radius",
+        "2.7 Earths"
+      ],
+      [
+        "Mass",
+        "8.4 Earths"
+      ],
+      [
+        "Year",
+        "1.6 Earth days"
+      ],
+      [
+        "Dayside temperature",
+        "≈ 280 °C (Webb)"
+      ],
+      [
+        "Sunlight reflected",
+        "About half"
+      ],
+      [
+        "Cloud map",
+        "Illustrative — no image exists"
+      ]
+    ],
+    "insight": "Its low density fits a rocky core under a deep steam or hydrogen envelope, so there may be no surface to land on.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/gj-1214-b/"
+  },
+  "wasp-39": {
+    "name": "WASP-39",
+    "type": "Yellow dwarf star",
+    "radius": 653262,
+    "gravitationalParameter": 121170000000,
+    "landable": false,
+    "clearance": 7000,
+    "absoluteMagnitude": 5.44,
+    "photosphere": [1, 0.82, 0.5],
+    "beacon": [1, 0.86, 0.7],
+    "sky": {
+      "rightAscension": 217.32665,
+      "declination": -3.444499,
+      "distanceLy": 697.92
+    },
+    "description": "A star slightly smaller and cooler than the Sun, in the constellation Virgo. Its puffed-up planet became the showcase for the first year of Webb telescope exoplanet science.",
+    "facts": [
+      [
+        "Spectral type",
+        "G8 V yellow dwarf"
+      ],
+      [
+        "Surface temperature",
+        "≈ 5,210 °C"
+      ],
+      [
+        "Mass",
+        "0.91 Suns"
+      ],
+      [
+        "Distance from the Sun",
+        "698 light-years"
+      ]
+    ],
+    "insight": "WASP-39 is one of the stars found by the Wide Angle Search for Planets, which used arrays of camera lenses instead of a large telescope.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/wasp-39-b/"
+  },
+  "wasp-39b": {
+    "name": "WASP-39 b",
+    "type": "Hot Saturn",
+    "radius": 91337,
+    "gravitationalParameter": 35599000,
+    "albedo": 0.15,
+    "landable": false,
+    "host": "wasp-39",
+    "lockedTo": "wasp-39",
+    "orbitStart": false,
+    "orbit": {
+      "distanceAU": 0.04828,
+      "periodDays": 4.0552941,
+      "longitudeDegrees": 190
+    },
+    "map": "worlds/wasp-39b/surface.webp",
+    "detailMap": "worlds/wasp-39b/detail.webp",
+    "haze": [0.26, 0.2, 0.1],
+    "atmosphere": {
+      "scale": 1.03,
+      "day": [0.95, 0.72, 0.38],
+      "dusk": [0.88, 0.4, 0.26],
+      "strength": 0.7
+    },
+    "beacon": [1, 0.82, 0.55],
+    "description": "A gas giant with less mass than Saturn, swollen by its star's heat to more than Jupiter's width. In 2022 the Webb telescope found carbon dioxide here, the first clear detection on any exoplanet, and then sulfur dioxide. The cloud bands here are illustrative.",
+    "facts": [
+      [
+        "Radius",
+        "1.28 Jupiters"
+      ],
+      [
+        "Mass",
+        "0.28 Jupiters"
+      ],
+      [
+        "Year",
+        "4.1 Earth days"
+      ],
+      [
+        "Equilibrium temperature",
+        "≈ 890 °C"
+      ],
+      [
+        "Found in its air",
+        "Water, CO₂, CO, SO₂, sodium, potassium"
+      ],
+      [
+        "Cloud map",
+        "Illustrative — no image exists"
+      ]
+    ],
+    "insight": "The sulfur dioxide forms when starlight breaks molecules apart high in the atmosphere. It was the first proof of such photochemistry on an exoplanet; the same kind of chemistry makes Earth’s ozone layer.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/wasp-39-b/"
+  },
+  "tres-2": {
+    "name": "TrES-2",
+    "type": "Yellow dwarf star",
+    "radius": 779184,
+    "gravitationalParameter": 130460000000,
+    "landable": false,
+    "clearance": 8500,
+    "absoluteMagnitude": 4.59,
+    "photosphere": [1, 0.86, 0.56],
+    "beacon": [1, 0.9, 0.78],
+    "sky": {
+      "rightAscension": 286.80853,
+      "declination": 49.31642,
+      "distanceLy": 702.28
+    },
+    "description": "A Sun-like star in Draco. It lay inside the view of the Kepler space telescope, which measured the light of its planet with great precision.",
+    "facts": [
+      [
+        "Spectral type",
+        "G0 V yellow dwarf"
+      ],
+      [
+        "Surface temperature",
+        "≈ 5,580 °C"
+      ],
+      [
+        "Known planets",
+        "1"
+      ],
+      [
+        "Distance from the Sun",
+        "702 light-years"
+      ]
+    ],
+    "insight": "Kepler catalogs list it as Kepler-1, because its planet was already known when the telescope started work.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/tres-2-b/"
+  },
+  "tres-2b": {
+    "name": "TrES-2 b",
+    "type": "Hot Jupiter",
+    "radius": 97121,
+    "gravitationalParameter": 188760000,
+    "albedo": 0.02,
+    "landable": false,
+    "host": "tres-2",
+    "lockedTo": "tres-2",
+    "orbitStart": false,
+    "orbit": {
+      "distanceAU": 0.03568,
+      "periodDays": 2.47063,
+      "longitudeDegrees": 20
+    },
+    "map": "worlds/tres-2b/surface.webp",
+    "detailMap": "worlds/tres-2b/detail.webp",
+    "haze": [0.012, 0.008, 0.01],
+    "atmosphere": {
+      "scale": 1.012,
+      "day": [0.5, 0.14, 0.08],
+      "dusk": [0.55, 0.1, 0.05],
+      "strength": 0.35
+    },
+    "beacon": [0.62, 0.34, 0.3],
+    "description": "One of the darkest planets known. This gas giant reflects only a percent or two of the light that hits it, less than coal or black acrylic paint. No one has fully explained why. The faint ember-red glow shown here stands for its own heat; the cloud bands are illustrative.",
+    "facts": [
+      [
+        "Radius",
+        "1.36 Jupiters"
+      ],
+      [
+        "Mass",
+        "1.49 Jupiters"
+      ],
+      [
+        "Year",
+        "2.5 Earth days"
+      ],
+      [
+        "Light reflected",
+        "≈ 2.5% at most (Kepler, 2011)"
+      ],
+      [
+        "Equilibrium temperature",
+        "≈ 1,190 °C"
+      ],
+      [
+        "Cloud map",
+        "Illustrative — no image exists"
+      ]
+    ],
+    "insight": "Gases such as sodium, potassium and titanium oxide absorb light well, but none of them alone makes a planet this black.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/tres-2-b/"
+  },
+  "r136a1": {
+    "name": "R136a1",
+    "type": "Wolf–Rayet star",
+    "radius": 29706390,
+    "gravitationalParameter": 26012000000000,
+    "landable": false,
+    "clearance": 300000,
+    "absoluteMagnitude": -8.18,
+    "photosphere": [0.5, 0.68, 1],
+    "beacon": [0.72, 0.84, 1],
+    "sky": {
+      "rightAscension": 84.6764,
+      "declination": -69.1009,
+      "distanceLy": 159947,
+      "galaxy": "Large Magellanic Cloud"
+    },
+    "description": "One of the most massive and luminous stars known, in the core of the Tarantula Nebula in the Large Magellanic Cloud. It shines with the light of several million Suns and is only about a million years old.",
+    "facts": [
+      [
+        "Spectral type",
+        "WN5h Wolf–Rayet star"
+      ],
+      [
+        "Surface temperature",
+        "≈ 46,000 °C"
+      ],
+      [
+        "Mass",
+        "≈ 200 Suns"
+      ],
+      [
+        "Radius",
+        "≈ 43 Suns"
+      ],
+      [
+        "Galaxy",
+        "Large Magellanic Cloud"
+      ]
+    ],
+    "insight": "Sharper images from the Gemini South telescope lowered its estimated mass in 2022 from 250–320 Suns to about 200.",
+    "source": "https://noirlab.edu/public/news/noirlab2220/"
+  },
+  "woh-g64": {
+    "name": "WOH G64",
+    "type": "Red supergiant star",
+    "radius": 1071378000,
+    "gravitationalParameter": 3317800000000,
+    "landable": false,
+    "clearance": 8000000,
+    "absoluteMagnitude": -5,
+    "photosphere": [1, 0.54, 0.16],
+    "activity": 0.5,
+    "beacon": [1, 0.55, 0.32],
+    "sky": {
+      "rightAscension": 73.79386,
+      "declination": -68.34167,
+      "distanceLy": 163530,
+      "galaxy": "Large Magellanic Cloud"
+    },
+    "description": "A dying red supergiant in the Large Magellanic Cloud and one of the largest stars known. In 2024 it became the first star outside the Milky Way to be photographed in close-up, wrapped in an egg-shaped cocoon of dust. The dust cocoon is not drawn here.",
+    "facts": [
+      [
+        "Class",
+        "Red supergiant"
+      ],
+      [
+        "Radius",
+        "≈ 1,500–2,000 Suns"
+      ],
+      [
+        "Surface temperature",
+        "≈ 3,100 °C"
+      ],
+      [
+        "Close-up image",
+        "2024, Very Large Telescope Interferometer"
+      ],
+      [
+        "Galaxy",
+        "Large Magellanic Cloud"
+      ]
+    ],
+    "insight": "In place of the Sun, a star this size would reach past the orbit of Jupiter.",
+    "source": "https://www.eso.org/public/news/eso2417/"
   },
   "sgr-a": {
     "name": "Sagittarius A*",
