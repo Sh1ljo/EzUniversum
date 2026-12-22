@@ -1,6 +1,6 @@
 import { worlds, worldOrder } from './world-catalog.js';
 import { gearClearance, shipModelKmPerUnit } from './ship.js';
-import { CubicBezierCurve3, Quaternion, Vector3 } from './vendor/three.module.min.js';
+import { CubicBezierCurve3, MathUtils, Quaternion, Vector3 } from './vendor/three.module.min.js';
 import { surfaceHoldFraction } from './terrain-sampling.js';
 import { ASTRONOMICAL_UNIT, centuriesSinceJ2000, eclipticPole, eclipticToWorld, heliocentricPosition, LIGHT_YEAR, plutoCharonOrbit, satelliteOrbit } from './ephemeris.js';
 
@@ -8,7 +8,7 @@ export const SPEED_OF_LIGHT = 299792.458 * 3600;
 export const MAX_CRUISE_SPEED = 1e12 * SPEED_OF_LIGHT;
 export const MAX_AUTO_CRUISE_SPEED = 250 * SPEED_OF_LIGHT;
 export const AUTO_THROTTLE_SECONDS = 1;
-export const MIN_AUTO_THROTTLE_SPEED = 2;
+export const MIN_AUTO_THROTTLE_SPEED = .15;
 export const AUTO_CRUISE_GAP_SECONDS = 1.5;
 export const MIN_AUTO_CRUISE_SPEED = 1000;
 const AUTO_CRUISE_MAX_RAMP = 1;
@@ -41,10 +41,9 @@ export const RENDEZVOUS_TURN_SPAN = .52;
 const MAX_DETOUR_STEP = 1 / 120;
 const SWING_DISTANCE = 100;
 const MAX_MANUAL_SPEED = MAX_CRUISE_SPEED / 3600;
-export const FLIGHT_GRAVITY_SCALE = 3;
 export const atmosphereScales = Object.fromEntries(worldOrder.filter(key => worlds[key].atmosphere)
   .map(key => [key, worlds[key].atmosphere.scale]));
-const MAX_ATMOSPHERE_DRIFT = .04;
+const TERRAIN_THROTTLE_RADII = 1.1;
 const MAX_ASSISTED_LANDING_SPEED_KM_S = 20;
 const LANDING_LOOKAHEAD_SECONDS = .4;
 const MAX_LANDING_LOOKAHEAD_KM = .4;
@@ -163,29 +162,26 @@ export const stationOrbitNormal = new Vector3().crossVectors(stationTangent, sta
 export const stationDepartureOffset = stationRadial.clone().multiplyScalar(.065)
   .addScaledVector(stationTangent, -.105).addScaledVector(stationOrbitNormal, .03);
 
-const atmospheres = Object.entries(atmosphereScales).map(([key, scale]) => {
-  const body = bodies[key];
-  return {
-    body,
-    outerRadiusSquared: (body.radius * scale) ** 2,
-    thickness: body.radius * (scale - 1),
-    polarCorrection: body.polarRadius ? (body.radius / body.polarRadius) ** 2 - 1 : 0,
-  };
-});
+const MIN_INFLUENCE_RADII = 6;
 const MAX_GRAVITY_STEP_FRACTION = .25;
 const SMALLEST_BODY_RADIUS = Math.min(...celestialBodies.map(body => body.radius));
 const toCenter = new Vector3();
+const frameFall = new Vector3();
 const perpendicular = new Vector3();
 const terrainRayStart = new Vector3();
 
-export function approachSpeedLimit(position, direction) {
+export function approachSpeedLimit(position, direction, terrains = null) {
   let limit = Infinity;
   for (const body of celestialBodies) {
     toCenter.subVectors(body.position, position);
     const along = toCenter.dot(direction);
     if (along <= 0) continue;
-    const surfaceRadiusSquared = (body.radius + body.clearance) ** 2;
-    const missSquared = toCenter.lengthSq() - along * along;
+    const distanceSquared = toCenter.lengthSq();
+    let surfaceRadius = body.radius + body.clearance;
+    const terrain = terrainFor(terrains, body);
+    if (terrain && distanceSquared < (body.radius * TERRAIN_THROTTLE_RADII) ** 2) surfaceRadius += terrain.heightAt(toCenter.negate());
+    const surfaceRadiusSquared = surfaceRadius ** 2;
+    const missSquared = distanceSquared - along * along;
     if (missSquared >= surfaceRadiusSquared) continue;
     const pathToSurface = Math.max(0, along - Math.sqrt(surfaceRadiusSquared - missSquared));
     limit = Math.min(limit, pathToSurface / AUTO_THROTTLE_SECONDS);
@@ -221,15 +217,38 @@ export function stepAutoCruise(cruise, targetSpeed, seconds) {
   cruise.speed = Math.exp(speedLog);
 }
 
-export function gravityAt(position, acceleration) {
+const orbitingBodies = [];
+for (const body of celestialBodies) {
+  const host = bodies[body.parent] ?? bodies[body.host] ?? (body.orbit ? bodies.sun : null);
+  if (!host) continue;
+  const hostDistance = body.position.distanceTo(host.position);
+  const influence = hostDistance * (body.gravitationalParameter / host.gravitationalParameter) ** .4;
+  orbitingBodies.push({
+    body, reachKm: Math.max(influence, MIN_INFLUENCE_RADII * body.radius),
+    fall: pullOfOthers(body.position, body, new Vector3()),
+  });
+}
+
+function pullOfOthers(position, excluded, acceleration) {
   acceleration.set(0, 0, 0);
   for (const body of celestialBodies) {
+    if (body === excluded) continue;
     toCenter.subVectors(body.position, position);
     const distance = Math.max(toCenter.length(), body.radius);
     const potentialDistance = body.blackHole ? Math.max(distance - body.radius, .5 * body.radius) : distance;
     acceleration.addScaledVector(toCenter, body.gravitationalParameter / (distance * potentialDistance ** 2));
   }
   return acceleration;
+}
+
+export function gravityAt(position, acceleration) {
+  pullOfOthers(position, null, acceleration);
+  frameFall.set(0, 0, 0);
+  for (const { body, reachKm, fall } of orbitingBodies) {
+    const distance = position.distanceTo(body.position);
+    if (distance < reachKm) frameFall.lerp(fall, 1 - MathUtils.smoothstep(distance, reachKm / 2, reachKm));
+  }
+  return acceleration.sub(frameFall);
 }
 
 const nearestOffset = new Vector3();
@@ -397,7 +416,7 @@ export function createFlight(terrains = null) {
       position.copy(body.position).addScaledVector(normal, radius);
     }
     const radius = position.distanceTo(body.position);
-    driftVelocity.multiplyScalar(Math.sqrt(FLIGHT_GRAVITY_SCALE * body.gravitationalParameter / radius));
+    driftVelocity.multiplyScalar(Math.sqrt(body.gravitationalParameter / radius));
     if (offset) position.add(offset);
     driveVelocity.set(0, 0, 0);
   }
@@ -500,7 +519,7 @@ export function createFlight(terrains = null) {
       const radialSpeed = driftVelocity.dot(normal);
       if (radialSpeed < 0) driftVelocity.addScaledVector(normal, radialSpeed * Math.expm1(-ALTITUDE_HOLD_RATE * seconds));
     }
-    driftVelocity.addScaledVector(acceleration, FLIGHT_GRAVITY_SCALE * seconds);
+    driftVelocity.addScaledVector(acceleration, seconds);
   }
 
   function settleSurfaceDrift(seconds) {
@@ -565,7 +584,7 @@ export function createFlight(terrains = null) {
     surfaceElapsed += step;
     const progress = surfaceElapsed / LIFTOFF_SECONDS;
     assistedVelocity.copy(requestedVelocity).multiplyScalar(liftoffThrust((previous + progress) / 2));
-    integrateDrive(assistedVelocity, step, responseRate, thrusting);
+    integrateDrive(assistedVelocity, step, responseRate);
     const rise = progress ** 3 * (2 - progress) - previous ** 3 * (2 - previous);
     displacement.addScaledVector(surfaceTravel, rise);
     driftVelocity.copy(surfaceTravel).multiplyScalar(2 * progress ** 2 * (3 - 2 * progress) / LIFTOFF_SECONDS);
@@ -930,7 +949,7 @@ export function createFlight(terrains = null) {
       throttledVelocity.copy(requestedVelocity);
       if (thrusting) {
         throttledVelocity.divideScalar(requestedSpeed);
-        throttledVelocity.multiplyScalar(Math.min(requestedSpeed, approachSpeedLimit(position, throttledVelocity)));
+        throttledVelocity.multiplyScalar(Math.min(requestedSpeed, approachSpeedLimit(position, throttledVelocity, terrains)));
       }
       const speedBound = Math.min(MAX_MANUAL_SPEED,
         Math.sqrt(Math.max(throttledVelocity.lengthSq(), driveVelocity.lengthSq())) + driftVelocity.length());
@@ -951,33 +970,15 @@ export function createFlight(terrains = null) {
     }
   }
 
-  function applyAtmosphereDrift() {
-    for (const { body, outerRadiusSquared, thickness, polarCorrection } of atmospheres) {
-      normal.subVectors(body.position, position);
-      const distanceSquared = normal.lengthSq();
-      if (distanceSquared >= outerRadiusSquared || distanceSquared === 0) continue;
-      const shellDistanceSquared = polarCorrection
-        ? distanceSquared + normal.dot(body.pole) ** 2 * polarCorrection
-        : distanceSquared;
-      if (shellDistanceSquared >= outerRadiusSquared) continue;
-
-      const depth = (Math.sqrt(outerRadiusSquared) - Math.sqrt(shellDistanceSquared)) / thickness;
-      const inwardDistance = displacement.length() * MAX_ATMOSPHERE_DRIFT * Math.min(1, depth);
-      displacement.addScaledVector(normal, inwardDistance / Math.sqrt(distanceSquared));
-      break;
-    }
-  }
-
-  function integrateDrive(requestedVelocity, seconds, responseRate, thrusting) {
+  function integrateDrive(requestedVelocity, seconds, responseRate) {
     const velocityBlend = -Math.expm1(-responseRate * seconds);
     displacement.copy(driveVelocity).sub(requestedVelocity).multiplyScalar(velocityBlend / responseRate)
       .addScaledVector(requestedVelocity, seconds);
-    if (thrusting) applyAtmosphereDrift();
     driveVelocity.lerp(requestedVelocity, velocityBlend);
   }
 
   function advanceManual(requestedVelocity, seconds, responseRate, thrusting) {
-    integrateDrive(requestedVelocity, seconds, responseRate, thrusting);
+    integrateDrive(requestedVelocity, seconds, responseRate);
     const holdBody = thrusting ? altitudeHoldBody(requestedVelocity) : null;
     applyGravity(seconds / 2, holdBody);
     settleSurfaceDrift(seconds);

@@ -42,6 +42,20 @@ The command creates `surface.jpg`, `ground.jpg`, and `terrain.bin` in `dist/asse
 
 Set `terrain.groundColor` to an optional RGB triplet of integers from 0 to 255 to tint the generated surface textures. Set `terrain.groundTint` to `"map"` when the world has several kinds of ground, such as rock and ice. The close-range ground texture then keeps only its light-and-dark detail and takes its color from the globe map; use a neutral gray `groundColor` with it.
 
+Set `terrain.ocean` to `"water"` or `"magma"` to flood every elevation at exactly 0 m. Water cannot be walked on and needs a `waterTint`, the linear RGB color of deep water. Magma glows and can be walked on.
+
+An optional `atmosphere` draws the sky. A world with terrain uses these fields:
+
+| Field | Meaning |
+| --- | --- |
+| `scale` | Outer radius of the shell divided by the body's radius |
+| `depth` | Optical depth looking straight up; Earth uses 0.17 and Pluto 0.003 |
+| `day` | Linear RGB color of the overhead daylight sky |
+| `horizon` | Linear RGB color where the line of sight crosses the most air |
+| `dusk` | Linear RGB color near sunrise and sunset |
+
+A world without terrain uses `strength` for its limb glow instead of `depth` and `horizon`.
+
 To give a spherical moon custom terrain, add or edit the `terrain` object in its catalog entry and run the same command with the moon's key. Its existing orbital map and tidally locked orientation carry over. Earth has a dedicated elevation and ocean format.
 
 For measured topography, set `terrain.grid` to a raster filename and pass its directory after the command. The reader also needs Rasterio. It expects a complete 1440 × 720 pixel-registered grid covering −180° to 180° longitude and −90° to 90° latitude, with elevations in meters after applying the raster scale and offset. For example, `python scripts/make-rocky-terrain.py --world mars path/to/grids` rebuilds Mars from its cataloged elevation grid.

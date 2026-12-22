@@ -1,7 +1,9 @@
 import * as THREE from './vendor/three.module.min.js';
 
-const MARCH_RADIUS = 30;
-const MAX_MARCH_STEPS = 160;
+const WEAK_FIELD_RADIUS = 30;
+const ORBIT_STEP = .35;
+const MAX_ORBIT_CLIMB = .16;
+const MAX_ORBIT_STEPS = 45;
 const LENS_START_EINSTEIN_PIXELS = 1;
 const BACKGROUND_REFRESH_LY = .003;
 const BACKGROUND_IMPACT_RADII = 100;
@@ -27,7 +29,8 @@ const lensFragment = `
   uniform float time;
   varying vec3 viewRay;
 
-  const float MARCH_RADIUS = ${MARCH_RADIUS.toFixed(1)};
+  const float WEAK_FIELD_RADIUS = ${WEAK_FIELD_RADIUS.toFixed(1)};
+  const float PI = ${Math.PI};
   const float PEAK_PROFILE = 0.4878;
 
   float hash(vec2 p) {
@@ -62,6 +65,17 @@ const lensFragment = `
     float distance = length(toward);
     if (distance < 1e-6) return direction;
     return cos(angle) * direction + sin(angle) * toward / distance;
+  }
+
+  float orbitAcceleration(float u) {
+    return u * (1.5 * u - 1.0);
+  }
+
+  float escapeAngle(float u, float slope) {
+    float amplitude = length(vec2(u, slope));
+    float angle = atan(u, -slope);
+    float cosine = cos(angle);
+    return angle + 1.5 * amplitude * (2.0 / 3.0 - cosine + cosine * cosine * cosine / 3.0);
   }
 
   vec3 sky(vec3 localDirection) {
@@ -119,59 +133,56 @@ const lensFragment = `
     float impact = length(cross(x, d));
     float startCosine = dot(radial, d);
 
-    if (startRadius > MARCH_RADIUS && (impact > MARCH_RADIUS || startCosine > 0.0)) {
+    if (startRadius > WEAK_FIELD_RADIUS && (impact > WEAK_FIELD_RADIUS || startCosine > 0.0)) {
       float angle = bendAngle(impact) * (1.0 - startCosine) * 0.5;
       gl_FragColor = vec4(sky(bend(x, d, angle)), 1.0);
       return;
     }
-    if (startRadius > MARCH_RADIUS) {
-      float entryCosine = -sqrt(max(1.0 - impact * impact / (MARCH_RADIUS * MARCH_RADIUS), 0.0));
-      float travel = -dot(x, d) - sqrt(max(MARCH_RADIUS * MARCH_RADIUS - impact * impact, 0.0));
-      x += d * travel;
-      d = bend(x, d, bendAngle(impact) * (entryCosine - startCosine) * 0.5);
-    }
 
-    vec3 h = cross(x, d);
-    float h2 = dot(h, h);
-    vec3 v = d;
-    float r2 = dot(x, x);
-    vec3 acceleration = -1.5 * h2 * x / (r2 * r2 * sqrt(r2));
+    vec3 across = d - startCosine * radial;
+    float startSine = max(length(across), 1e-6);
+    across /= startSine;
+    float u = 1.0 / startRadius;
+    float slope = -u * startCosine / startSine;
+    float angle = 0.0;
+    float diskAngle = atan(-radial.y, across.y);
+    if (diskAngle <= 0.0) diskAngle += PI;
     vec3 disk = vec3(0.0);
     float transmittance = 1.0;
     bool escaped = false;
-    for (int i = 0; i < ${MAX_MARCH_STEPS}; i++) {
-      float r = sqrt(r2);
-      float rate = mix(0.05, 0.15, smoothstep(1.5, 6.0, r));
-      float dt = clamp(rate * r, 0.02, 4.0);
-      vec3 next = x + v * dt + 0.5 * acceleration * dt * dt;
-      float nextR2 = dot(next, next);
-      vec3 nextAcceleration = -1.5 * h2 * next / (nextR2 * nextR2 * sqrt(nextR2));
-      v += 0.5 * (acceleration + nextAcceleration) * dt;
-      if (x.y * next.y < 0.0) {
-        vec3 hit = mix(x, next, x.y / (x.y - next.y));
-        float hitRadius = length(hit.xz);
-        if (hitRadius > diskRadii.x && hitRadius < diskRadii.y) {
-          vec4 emission = diskLight(hit, hitRadius, angularMomentum, observerShift);
+    for (int i = 0; i < ${MAX_ORBIT_STEPS}; i++) {
+      float h = min(${ORBIT_STEP.toFixed(3)}, ${MAX_ORBIT_CLIMB} / max(abs(slope), 1e-3));
+      float a = orbitAcceleration(u);
+      float b = orbitAcceleration(u + h * (0.5 * slope + 0.125 * h * a));
+      float c = orbitAcceleration(u + h * (slope + 0.5 * h * b));
+      float nextU = u + h * (slope + h * (a + 2.0 * b) / 6.0);
+      float nextSlope = slope + h * (a + 4.0 * b + c) / 6.0;
+      if (diskAngle <= angle + h) {
+        float t = (diskAngle - angle) / h;
+        float remaining = 1.0 - t;
+        float crossingU = remaining * remaining * ((1.0 + 2.0 * t) * u + t * h * slope)
+                        + t * t * ((3.0 - 2.0 * t) * nextU - remaining * h * nextSlope);
+        float radius = 1.0 / max(crossingU, 1e-6);
+        if (radius > diskRadii.x && radius < diskRadii.y) {
+          vec3 hit = (cos(diskAngle) * radial + sin(diskAngle) * across) * radius;
+          vec4 emission = diskLight(hit, radius, angularMomentum, observerShift);
           disk += transmittance * emission.rgb;
           transmittance *= 1.0 - emission.a;
         }
+        diskAngle += PI;
       }
-      x = next;
-      r2 = nextR2;
-      acceleration = nextAcceleration;
-      if (r2 < 1.0 || transmittance < 0.02) break;
-      if (r2 > MARCH_RADIUS * MARCH_RADIUS && dot(x, v) > 0.0) {
+      if (nextU <= 0.0) {
+        angle += escapeAngle(u, slope);
         escaped = true;
         break;
       }
+      if (nextU >= 1.0 || transmittance < 0.02) break;
+      u = nextU;
+      slope = nextSlope;
+      angle += h;
     }
     vec3 color = pow(1.0 - exp(-disk), vec3(1.0 / 2.2));
-    if (escaped) {
-      vec3 direction = normalize(v);
-      float exitImpact = length(cross(x, direction));
-      float angle = bendAngle(exitImpact) * (1.0 - dot(normalize(x), direction)) * 0.5;
-      color += transmittance * sky(bend(x, direction, angle));
-    }
+    if (escaped) color += transmittance * sky(cos(angle) * radial + sin(angle) * across);
     gl_FragColor = vec4(color, 1.0);
   }
 `;
@@ -233,7 +244,7 @@ export function createBlackHole(body, up) {
       cubeCamera.coordinateSystem = renderer.coordinateSystem;
       cubeCamera.updateCoordinateSystem();
     }
-    if (!(capturedAt.distanceTo(galaxy.camera.position) < BACKGROUND_REFRESH_LY)) {
+    if (pendingFaces === 0 && !(capturedAt.distanceTo(galaxy.camera.position) < BACKGROUND_REFRESH_LY)) {
       capturedAt.copy(galaxy.camera.position);
       cubeCamera.position.copy(capturedAt);
       cubeCamera.updateMatrixWorld(true);

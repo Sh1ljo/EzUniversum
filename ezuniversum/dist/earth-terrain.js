@@ -1,3 +1,4 @@
+import { beachHeightKm, coastalHeight, createGroundDetail, shoreSignal } from './ground-detail.js';
 import { surfaceContact, surfaceRotation } from './terrain-sampling.js';
 import { Euler, Quaternion, Vector3 } from './vendor/three.module.min.js';
 
@@ -5,17 +6,13 @@ export const earthTerrainWidth = 1440;
 export const earthTerrainHeight = 720;
 export const earthElevationOffset = 12000;
 export const earthTerrainAsset = new URL('./assets/worlds/earth/terrain.bin', import.meta.url);
-export const earthReliefBands = [
-  { x: 1510, y: 970, z: -830, amplitude: .32 },
-  { x: 3080, y: -1790, z: 2270, amplitude: .19 },
-  { x: -5900, y: 7400, z: 3950, amplitude: .08 },
-];
+export const earthRuggedness = { plains: .07, peaks: 1.05, from: .1, to: 2.6 };
+const earthRadiusKm = 6371;
 
 const waterBit = 32768;
 const elevationMask = waterBit - 1;
 const turn = Math.PI * 2;
 const degrees = Math.PI / 180;
-const maximumLocalRelief = earthReliefBands.reduce((sum, band) => sum + band.amplitude, 0) * 2.2;
 
 function smoothstep(min, max, value) {
   const t = Math.max(0, Math.min(1, (value - min) / (max - min)));
@@ -33,7 +30,10 @@ export function createEarthTerrain(buffer) {
   const height = earthTerrainHeight;
   if (buffer.byteLength !== width * height * 2) throw new Error('Earth terrain has an unexpected grid size');
   const cells = new DataView(buffer);
-  const pixels = new Uint8Array(width * height * 4);
+  const bytes = new Uint8Array(width * height * 2);
+  const heights = new Int32Array(width * height);
+  const waterPixels = new Uint8Array(width * height * 2);
+  const ground = createGroundDetail('earth', earthRadiusKm);
   let minimumHeight = 0;
   let maximumHeight = 0;
   for (let i = 0; i < width * height; i++) {
@@ -42,11 +42,11 @@ export function createEarthTerrain(buffer) {
     const elevation = (cell & elevationMask) - earthElevationOffset;
     const surface = water ? 0 : elevation;
     const packed = surface + earthElevationOffset;
-    const pixel = i * 4;
-    pixels[pixel] = packed >> 8;
-    pixels[pixel + 1] = packed & 255;
-    pixels[pixel + 2] = water ? 255 : 0;
-    pixels[pixel + 3] = water ? Math.min(255, Math.max(0, Math.round(-elevation / 32))) : 0;
+    heights[i] = surface;
+    bytes[i * 2] = packed >> 8;
+    bytes[i * 2 + 1] = packed & 255;
+    waterPixels[i * 2] = water ? 255 : 0;
+    waterPixels[i * 2 + 1] = water ? Math.min(255, Math.max(0, Math.round(-elevation / 32))) : 0;
     minimumHeight = Math.min(minimumHeight, surface);
     maximumHeight = Math.max(maximumHeight, surface);
   }
@@ -55,7 +55,9 @@ export function createEarthTerrain(buffer) {
   const { rotation, inverseRotation, advanceRotation, resetRotation } = surfaceRotation(baseRotation, 86164, 12);
   const local = new Vector3();
 
-  function sample(position, withRelief) {
+  const cell = { bottomLeft: 0, bottomRight: 0, topLeft: 0, topRight: 0, u: 0, v: 0 };
+
+  function locate(position) {
     local.copy(position).applyQuaternion(inverseRotation).normalize();
     const x = (Math.atan2(local.z, -local.x) / turn + 1) * width - .5;
     const latitude = Math.asin(Math.max(-1, Math.min(1, local.y)));
@@ -66,45 +68,39 @@ export function createEarthTerrain(buffer) {
     const right = (left + 1) % width;
     const bottom = row * width;
     const top = Math.min(height - 1, row + 1) * width;
-    const u = x - column;
-    const v = y - row;
-    const water = interpolate(bottom + left, bottom + right, top + left, top + right, u, v, 2) / 255;
-    if (!withRelief) return water;
-    if (water >= .5) return 0;
-    const land = 1 - smoothstep(.25, .5, water);
-    const packed = interpolate(bottom + left, bottom + right, top + left, top + right, u, v, 0);
-    const elevation = (packed - earthElevationOffset) / 1000;
-    const ruggedness = .22 + 1.98 * smoothstep(.15, 2.4, elevation);
-    let relief = 0;
-    for (const { x, y, z, amplitude } of earthReliefBands) {
-      relief += Math.sin(local.x * x + local.y * y + local.z * z) * amplitude;
-    }
-    const localHeight = Math.max(Math.min(elevation, 0), elevation + relief * ruggedness * land);
-    const beachHeight = water > 0 ? .004 * smoothstep(0, .04, water) * (1 - smoothstep(.47, .5, water)) : 0;
-    return localHeight * land + beachHeight;
+    cell.bottomLeft = bottom + left;
+    cell.bottomRight = bottom + right;
+    cell.topLeft = top + left;
+    cell.topRight = top + right;
+    cell.u = x - column;
+    cell.v = y - row;
   }
 
-  function interpolate(bottomLeft, bottomRight, topLeft, topRight, u, v, component) {
-    const a = readPixel(bottomLeft, component);
-    const b = readPixel(bottomRight, component);
-    const c = readPixel(topLeft, component);
-    const d = readPixel(topRight, component);
-    const lower = a + (b - a) * u;
-    return lower + (c + (d - c) * u - lower) * v;
+  function interpolate(values, stride) {
+    const { bottomLeft, bottomRight, topLeft, topRight, u, v } = cell;
+    const lower = values[bottomLeft * stride] + (values[bottomRight * stride] - values[bottomLeft * stride]) * u;
+    const upper = values[topLeft * stride] + (values[topRight * stride] - values[topLeft * stride]) * u;
+    return lower + (upper - lower) * v;
   }
 
-  function readPixel(index, component) {
-    const offset = index * 4;
-    if (component === 2) return pixels[offset + 2];
-    return pixels[offset] * 256 + pixels[offset + 1];
+  function shoreAt(position) {
+    locate(position);
+    const coverage = interpolate(waterPixels, 2) / 255;
+    if (coverage === 0) return .5;
+    return shoreSignal(coverage, ground.sampleCoarse(local.x, local.y, local.z));
   }
 
   function heightAt(position) {
-    return sample(position, true);
+    const shore = shoreAt(position);
+    if (shore <= 0) return 0;
+    const elevation = interpolate(heights, 1) / 1000;
+    const { plains, peaks, from, to } = earthRuggedness;
+    const ruggedness = plains + (peaks - plains) * smoothstep(from, to, elevation);
+    return coastalHeight(elevation, ground.heightAt(local.x, local.y, local.z) * ruggedness, shore);
   }
 
   function isWater(position) {
-    return sample(position, false) >= .5;
+    return shoreAt(position) <= 0;
   }
 
   function directionAt(latitude, longitude, result) {
@@ -116,8 +112,10 @@ export function createEarthTerrain(buffer) {
   }
 
   return {
-    rotation, pixels, resetRotation, advanceRotation, heightAt, isWater, directionAt, contactDistance: surfaceContact(heightAt),
-    minimumHeight: minimumHeight / 1000 - maximumLocalRelief,
-    maximumHeight: maximumHeight / 1000 + maximumLocalRelief + .004,
+    rotation, ground, resetRotation, advanceRotation, heightAt, isWater, directionAt, contactDistance: surfaceContact(heightAt),
+    globe: { bytes, heights, width, height, elevationOffset: earthElevationOffset },
+    water: { pixels: waterPixels, width, height },
+    minimumHeight: minimumHeight / 1000 - ground.limitKm * earthRuggedness.peaks,
+    maximumHeight: maximumHeight / 1000 + ground.limitKm * earthRuggedness.peaks + beachHeightKm,
   };
 }

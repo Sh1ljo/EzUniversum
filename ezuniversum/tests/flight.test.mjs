@@ -5,7 +5,7 @@ import { rollHeading, steerByDrag } from '../dist/steering.js';
 import { screenBearing } from '../dist/scene.js';
 import { berthFootPad, berthSeat, createDocking, createStationFrame, shipModelKmPerUnit, stationBerths, stationDestination, stationModelKmPerMeter, undockingSeconds } from '../dist/docking.js';
 import { gearMounts, gearClearance } from '../dist/ship.js';
-import { approachSpeedLimit, atmosphereScales, AUTO_CRUISE_GAP_SECONDS, autoCruiseTarget, AUTO_THROTTLE_SECONDS, MIN_AUTO_CRUISE_SPEED, stepAutoCruise, bodies, createFlight, firstContact, FLIGHT_GRAVITY_SCALE, gravityAt, HOME, MAX_ALIGNMENT_SECONDS, MAX_ARRIVAL_PHASE, MAX_AUTO_CRUISE_SPEED, MAX_CRUISE_SPEED, MAX_SWING_SECONDS, MAX_TRIP_DURATION, MIN_AUTO_THROTTLE_SPEED, MIN_TRIP_DURATION, nearestBodyAt, orbitStartKeys, recenterOn, SPEED_OF_LIGHT, stationDepartureOffset, systemAt } from '../dist/flight.js';
+import { approachSpeedLimit, AUTO_CRUISE_GAP_SECONDS, autoCruiseTarget, AUTO_THROTTLE_SECONDS, MIN_AUTO_CRUISE_SPEED, stepAutoCruise, bodies, createFlight, firstContact, gravityAt, HOME, MAX_ALIGNMENT_SECONDS, MAX_ARRIVAL_PHASE, MAX_AUTO_CRUISE_SPEED, MAX_CRUISE_SPEED, MAX_SWING_SECONDS, MAX_TRIP_DURATION, MIN_AUTO_THROTTLE_SPEED, MIN_TRIP_DURATION, nearestBodyAt, orbitStartKeys, recenterOn, SPEED_OF_LIGHT, stationDepartureOffset, systemAt } from '../dist/flight.js';
 import { encyclopedia, ENCYCLOPEDIA_ORDER, hasEditorialArticle } from '../dist/encyclopedia.js';
 import { ASTRONOMICAL_UNIT, centuriesSinceJ2000, heliocentricPosition, satelliteOrbit } from '../dist/ephemeris.js';
 
@@ -56,9 +56,9 @@ test('the target arrow follows visible, off-screen and rearward bearings', () =>
   }
 });
 
-test('each body attracts the ship with inverse-square acceleration, and a black hole with the Paczyński–Wiita pull', () => {
+test('each body attracts the ship with inverse-square acceleration plus the tide of its neighbors, and a black hole with the Paczyński–Wiita pull', () => {
   for (const body of Object.values(bodies)) {
-    for (const radii of [2, 4]) {
+    for (const radii of [2, 3]) {
       const distance = body.radius * radii;
       const position = body.position.clone().add(new Vector3(0, distance, 0));
       const acceleration = gravityAt(position, new Vector3());
@@ -67,6 +67,9 @@ test('each body attracts the ship with inverse-square acceleration, and a black 
         const offset = neighbor.position.clone().sub(position);
         const magnitude = neighbor.gravitationalParameter / offset.lengthSq();
         acceleration.addScaledVector(offset.normalize(), -magnitude);
+        if (!body.parent && !body.orbit) continue;
+        const shared = neighbor.position.clone().sub(body.position);
+        acceleration.addScaledVector(shared.clone().normalize(), neighbor.gravitationalParameter / shared.lengthSq());
       }
       const potentialDistance = body.blackHole ? distance - body.radius : distance;
       const expected = new Vector3(0, -body.gravitationalParameter / potentialDistance ** 2, 0);
@@ -103,7 +106,7 @@ test('unpowered flight curves around Earth consistently across frame rates', () 
     return flight.position;
   }
   const position = coast(30);
-  const startingSpeed = Math.sqrt(FLIGHT_GRAVITY_SCALE * bodies.earth.gravitationalParameter / HOME.length());
+  const startingSpeed = Math.sqrt(bodies.earth.gravitationalParameter / HOME.length());
   assert.ok(Math.abs(position.x - startingSpeed * 60) < .1);
   assert.ok(position.z < HOME.z - 1);
   assert.ok(Math.abs(position.length() - HOME.length()) < .1);
@@ -123,7 +126,7 @@ test('every selectable planetary start clears the body and begins at tangential 
     const timeStep = .01;
     flight.advance(noThrust, timeStep);
     const velocity = flight.position.clone().sub(start).divideScalar(timeStep);
-    const expectedSpeed = Math.sqrt(FLIGHT_GRAVITY_SCALE * body.gravitationalParameter / radius);
+    const expectedSpeed = Math.sqrt(body.gravitationalParameter / radius);
     assert.ok(Math.abs(velocity.length() - expectedSpeed) < 1e-4, key);
     assert.ok(Math.abs(velocity.dot(radial.normalize())) < 1e-4, key);
     flight.reset(key);
@@ -488,17 +491,29 @@ test('gravity pulls powered flight inward near every body that dominates its own
     const ownPull = body.gravitationalParameter / (1.25 * body.radius) ** 2;
     if (acceleration.clone().add(new Vector3(0, ownPull, 0)).length() * 10 > ownPull) continue;
     const positionResolution = start.length() * Number.EPSILON;
-    if (ownPull * FLIGHT_GRAVITY_SCALE * 20 * dt < 100 * positionResolution) continue;
+    if (ownPull * 20 * dt < 100 * positionResolution) continue;
     tested++;
     const cruise = Math.min(28000 / 3600, body.radius * .00122);
     const sidewaysCruise = new Vector3(cruise, 0, 0);
-    const expectedDeflection = acceleration.y * 200 * FLIGHT_GRAVITY_SCALE;
+    const expectedDeflection = acceleration.y * 200;
     for (let frame = 0; frame < 1200; frame++) flight.advance(sidewaysCruise, dt);
     assert.ok(flight.position.x > start.x + cruise * 19, body.name);
     assert.ok(flight.position.y < start.y, body.name);
     assert.ok(Math.abs((flight.position.y - start.y) / expectedDeflection - 1) < .02, body.name);
   }
   assert.ok(tested >= 14);
+});
+
+test('a ship resting near any landable world is pulled down onto it, even beside its star', () => {
+  for (const body of Object.values(bodies)) {
+    if (!body.landable || (!body.parent && !body.orbit)) continue;
+    const ownPull = body.gravitationalParameter / body.radius ** 2;
+    for (const direction of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) {
+      const normal = new Vector3(...direction);
+      const pull = -gravityAt(normal.clone().multiplyScalar(body.radius).add(body.position), new Vector3()).dot(normal);
+      assert.ok(pull > ownPull * .6 && pull < ownPull * 1.4, body.name + ' ' + pull / ownPull);
+    }
+  }
 });
 
 test('gravity helps an approach and slows a departure, with a stronger effect near Earth', () => {
@@ -519,30 +534,25 @@ test('gravity helps an approach and slows a departure, with a stronger effect ne
   for (const direction of [-1, 1]) {
     const near = inwardDeflection(1.25, direction);
     const far = inwardDeflection(4, direction);
-    assert.ok(near > 3 && near < 5);
+    assert.ok(near > 1 && near < 1.7);
     assert.ok(far > 0 && far < near / 8);
   }
 });
 
-test('powered flight drifts inward inside Earth’s atmosphere while thrust stays forward', () => {
-  const shellRadius = bodies.earth.radius * atmosphereScales.earth;
-  const thrust = new Vector3(0, 8, 0);
-  function fly(startRadius, requestedVelocity) {
+test('a coasting ship falls at the body’s real gravity and thrust in an atmosphere adds no extra pull', () => {
+  const startRadius = bodies.earth.radius + 60;
+  const gravity = bodies.earth.gravitationalParameter / startRadius ** 2;
+  function fall(requestedVelocity) {
     const flight = createFlight();
-    flight.position.set(0, 0, startRadius);
+    flight.matchMotion(new Vector3(0, 0, startRadius), noThrust);
     flight.driveVelocity.copy(requestedVelocity);
     for (let frame = 0; frame < 600; frame++) flight.advance(requestedVelocity, 1 / 60);
     assert.equal(flight.contactBody, null);
-    assert.deepEqual(flight.driveVelocity, requestedVelocity);
     return startRadius - flight.position.z;
   }
-
-  const outside = fly(shellRadius + 1, thrust);
-  const atEdge = fly(shellRadius - 1, thrust);
-  const inside = fly(shellRadius - 100, thrust);
-  const coasting = fly(shellRadius - 100, noThrust);
-  assert.ok(Math.abs(atEdge - outside) < .1);
-  assert.ok(inside > coasting + 1 && inside < coasting + 3.2);
+  const expected = .5 * gravity * 100;
+  assert.ok(Math.abs(fall(noThrust) / expected - 1) < .02);
+  assert.ok(Math.abs(fall(new Vector3(0, .2, 0)) / expected - 1) < .02);
 });
 
 test('a fast free-roam flyby accounts for the Moon’s stronger pull during closest approach', () => {

@@ -23,11 +23,23 @@ Units: the Schwarzschild radius r_s = 2GM/c² is 1. For Sagittarius A* r_s = 12.
 
 The right-hand side is the entire general-relativistic correction; without it the solution is a straight line.
 
-**Cartesian form used on the GPU.** For any central acceleration f(r) and specific angular momentum h = |x × v|, the Binet equation is d²u/dφ² + u = f / (h² u²). Choosing
+**Cartesian form.** The first version of the lens stepped rays in 3D. For any central acceleration f(r) and specific angular momentum h = |x × v|, the Binet equation is d²u/dφ² + u = f / (h² u²). Choosing
 
     a = −(3/2) h² x / |x|⁵
 
 gives f/(h²u²) = (3/2)u², the photon equation above. So a straight-moving point with this extra acceleration traces the exact Schwarzschild light path. h is constant along the ray, so the shader computes it once per pixel. Only the spatial path is physical; the parameter along it is not the photon's proper affine parameter, which does not matter for imaging.
+
+**Planar form used on the GPU.** A ray never leaves the plane through the hole, the camera, and its initial direction (Riazuelo), so the shader integrates only u(φ) in that plane:
+
+    u″ = u (3u/2 − 1),   u(0) = 1/r₀,   u′(0) = −u(0) cos θ / sin θ
+
+with θ the angle between the ray and the outward radial direction. A fourth-order Runge–Kutta–Nyström step needs three evaluations of this scalar. Steps are at most 0.35 rad and at most 0.16 in u. The disk plane cuts the orbital plane along one line, so disk crossings come at a known angle and then every π; u there is a cubic Hermite interpolation of the step. A ray is captured when u reaches 1 and has escaped when a step would take u below 0.
+
+The last part of an escaping ray is added in closed form. With A = √(u² + u′²) and δ = atan2(u, −u′), the remaining angle to first order in the bending is
+
+    δ + (3/2) A (2/3 − cos δ + cos³δ / 3)
+
+Compared with a finely stepped reference, the deflection error is below 0.2 mrad for impact parameters above 3.5 r_s and about 3 mrad at 2.65 r_s, next to the shadow edge. The Cartesian version had errors of 4–14 mrad with three to five times as many steps. On Intel UHD Graphics at 1920 × 1080 the lens pass fell from 9.9–15.8 ms to 2.3–5.2 ms.
 
 **Key radii.**
 
@@ -38,13 +50,13 @@ gives f/(h²u²) = (3/2)u², the photon equation above. So a straight-moving poi
 | Shadow (critical impact parameter) | b_c = (3√3/2) r_s ≈ 2.598 r_s | Seen from far away the shadow's radius is b_c, not 1 r_s, so the dark disk looks 2.6 times larger than the horizon. |
 | Innermost stable circular orbit | 3 r_s | Inner edge of a thin disk; see [dynamics](black-hole-dynamics.md). |
 
-**Weak field.** Far from the hole a ray with impact parameter b is bent by α = 2/b toward the hole. The part of that bending gained between the point of closest approach and distance r along a straight line is (1/b)·√(1 − b²/r²). The game uses this to skip the ray march for rays that never come within the march sphere, and to add the bending still owed after a marched ray leaves it.
+**Weak field.** Far from the hole a ray with impact parameter b is bent by α = 2/b toward the hole. The part of that bending gained between the point of closest approach and distance r along a straight line is (1/b)·√(1 − b²/r²). The game uses this to skip the integration for rays that never come within 30 r_s.
 
 **Einstein radius.** For a source far behind the hole and an observer at distance D, the ring radius is θ_E ≈ √(2 r_s / D). It is one pixel (about 1/1000 rad) at D ≈ 2 million r_s, about 2.7 light-years for Sgr A*. Inside that distance the game switches on the lensing pass.
 
 ## Disk image and color
 
-Each crossing of the marched ray with the disk plane between the inner and outer radius adds emission. The first crossing is the primary image; later crossings are the higher-order images Luminet describes, which pile up next to the shadow as the photon ring.
+Each crossing of the ray with the disk plane between the inner and outer radius adds emission. The first crossing is the primary image; later crossings are the higher-order images Luminet describes, which pile up next to the shadow as the photon ring.
 
 The observed frequency ratio for disk material on a circular orbit is
 

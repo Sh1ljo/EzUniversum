@@ -334,6 +334,11 @@ for (const key of rockyKeys) {
     const ship = flight.position.clone();
     const walk = createSurfaceWalk(terrain, body.radius, body.position);
     const heading = new Quaternion();
+    if (terrain.isWater(radial)) {
+      assert.equal(ground, 0);
+      assert.ok(!walk.enter(ship, heading));
+      return;
+    }
     assert.ok(walk.enter(ship, heading));
     for (const mount of gearMounts) {
       const foot = new Vector3(mount.x, -gearClearance, mount.z).multiplyScalar(shipModelKmPerUnit)

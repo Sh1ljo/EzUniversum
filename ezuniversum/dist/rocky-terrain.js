@@ -2,6 +2,7 @@ import { rockyKeys, worldAsset } from './world-catalog.js';
 import { surfaceOrientation } from './world-orientation.js';
 import { Vector3 } from './vendor/three.module.min.js';
 import { bodies } from './flight.js';
+import { beachHeightKm, coastalHeight, createGroundDetail, shoreSignal } from './ground-detail.js';
 import { surfaceContact, surfaceRotation } from './terrain-sampling.js';
 
 export { rockyKeys };
@@ -98,6 +99,16 @@ function heightGrid(bytes, width, height, repeatY, elevationOffset = reliefOffse
   return { bytes, heights, width, height, min, max, sample, elevationOffset };
 }
 
+function openSeaPixels({ heights }) {
+  const pixels = new Uint8Array(heights.length * 2);
+  for (let index = 0; index < heights.length; index++) {
+    if (heights[index] !== 0) continue;
+    pixels[index * 2] = 255;
+    pixels[index * 2 + 1] = 32;
+  }
+  return pixels;
+}
+
 export function createRockyTerrain(key, buffer) {
   const body = bodies[key];
   const compact = buffer.byteLength === (360 * 180 + 128 * 128) * 2;
@@ -108,11 +119,14 @@ export function createRockyTerrain(key, buffer) {
   if (buffer.byteLength !== globalBytes + tileSize * tileSize * 2) throw new Error(key + ' terrain has an unexpected grid size');
   const globe = heightGrid(new Uint8Array(buffer, 0, globalBytes), width, height, false, body.terrain.elevationOffset);
   const detail = heightGrid(new Uint8Array(buffer, globalBytes), tileSize, tileSize, true);
+  const ground = createGroundDetail(body.terrain.profile, body.radius);
+  const water = body.terrain.ocean ? { pixels: openSeaPixels(globe), width, height } : null;
   const local = new Vector3();
   const tilt = surfaceOrientation(key, bodies);
   const reliefHigh = Math.max(detail.max * amplitudeRange[0], detail.max * amplitudeRange[1]);
   const reliefLow = Math.min(detail.min * amplitudeRange[0], detail.min * amplitudeRange[1]);
-  const maximumHeight = (globe.max + reliefHigh) / 1000;
+  const groundLimitKm = ground.limitKm * amplitudeRange[1];
+  const maximumHeight = (globe.max + reliefHigh) / 1000 + groundLimitKm + (water ? beachHeightKm : 0);
   const frame = surfaceRotation(tilt, body.parent || body.lockedTo ? 0 : body.rotationPeriod, maximumHeight + 4);
   const nearScale = body.radius / detailSpanKm;
   const crossScale = body.radius / crossSpanKm;
@@ -124,8 +138,30 @@ export function createRockyTerrain(key, buffer) {
       + wz * detail.sample(x * scale, y * scale)) / (wx + wy + wz);
   }
 
-  function heightAt(direction) {
+  function waterCoverage(u, v) {
+    const x = (u - Math.floor(u)) * width - .5;
+    const y = Math.max(0, Math.min(height - 1, v * height - .5));
+    const column = Math.floor(x);
+    const row = Math.floor(y);
+    const left = (column + width) % width * 2;
+    const right = (column + 1) % width * 2;
+    const bottom = row * width * 2;
+    const top = Math.min(height - 1, row + 1) * width * 2;
+    const lower = water.pixels[bottom + left] + (water.pixels[bottom + right] - water.pixels[bottom + left]) * (x - column);
+    const upper = water.pixels[top + left] + (water.pixels[top + right] - water.pixels[top + left]) * (x - column);
+    return (lower + (upper - lower) * (y - row)) / 255;
+  }
+
+  function shoreAt(direction) {
     local.copy(direction).applyQuaternion(frame.inverseRotation).normalize();
+    if (!water) return .5;
+    const coverage = waterCoverage(Math.atan2(local.z, -local.x) / turn, .5 + Math.asin(Math.max(-1, Math.min(1, local.y))) / Math.PI);
+    return coverage === 0 ? .5 : shoreSignal(coverage, ground.sampleCoarse(local.x, local.y, local.z));
+  }
+
+  function heightAt(direction) {
+    const shore = shoreAt(direction);
+    if (shore <= 0) return 0;
     const { x, y, z } = local;
     const elevation = globe.sample(Math.atan2(z, -x) / turn, .5 + Math.asin(Math.max(-1, Math.min(1, y))) / Math.PI);
     const blend = detailBlend(x, y, z, body.radius);
@@ -133,11 +169,12 @@ export function createRockyTerrain(key, buffer) {
     const near = blend < 1 ? triplanarRelief(x, y, z, nearScale) : 0;
     const cross = blend > 0 ? triplanarRelief(rowX[0] * x + rowX[1] * y + rowX[2] * z, rowY[0] * x + rowY[1] * y + rowY[2] * z,
       rowZ[0] * x + rowZ[1] * y + rowZ[2] * z, crossScale) : 0;
-    return (elevation + (near + (cross - near) * blend) * amplitude) / 1000;
+    const relief = ((near + (cross - near) * blend) / 1000 + ground.heightAt(x, y, z)) * amplitude;
+    return water ? coastalHeight(elevation / 1000, relief, shore) : elevation / 1000 + relief;
   }
 
   return {
-    ...frame, globe, detail, heightAt, isWater: () => false, contactDistance: surfaceContact(heightAt),
-    maximumHeight, minimumHeight: (globe.min + reliefLow) / 1000,
+    ...frame, globe, detail, ground, water, heightAt, isWater: direction => body.terrain.ocean === 'water' && shoreAt(direction) <= 0, contactDistance: surfaceContact(heightAt),
+    maximumHeight, minimumHeight: (globe.min + reliefLow) / 1000 - groundLimitKm,
   };
 }

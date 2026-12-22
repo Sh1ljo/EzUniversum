@@ -1,10 +1,11 @@
 import * as THREE from './vendor/three.module.min.js';
 
-export const terrainSegments = 8;
+export const terrainSegments = 16;
 const tileLimit = 3072;
 const cullingTolerance = 1e-6;
-export const morphStart = 3.35;
-export const morphEnd = 3.8;
+export const morphStart = 2.4;
+export const morphEnd = 2.7;
+const nearestFirst = [0, 1, 2, 3];
 const axes = [
   [2, 1, 0, -1, 1, 1], [2, 1, 0, 1, 1, -1],
   [0, 2, 1, 1, -1, 1], [0, 2, 1, 1, 1, -1],
@@ -70,10 +71,11 @@ export function createSurfaceMesh(minimumRadiusRatio, maximumRadiusRatio) {
       const start = nodeCount;
       children[node] = start;
       nodeCount += 4;
-      selectTile(start, face, x, y, half, viewX, viewY, viewZ);
-      selectTile(start + 1, face, x + half, y, half, viewX, viewY, viewZ);
-      selectTile(start + 2, face, x, y + half, half, viewX, viewY, viewZ);
-      selectTile(start + 3, face, x + half, y + half, half, viewX, viewY, viewZ);
+      const nearest = Number(viewX > centerX * viewZ) + 2 * Number(viewY > centerY * viewZ);
+      for (const step of nearestFirst) {
+        const child = nearest ^ step;
+        selectTile(start + child, face, x + (child & 1) * half, y + (child >> 1) * half, half, viewX, viewY, viewZ);
+      }
       return;
     }
     children[node] = -1 - tileCount;

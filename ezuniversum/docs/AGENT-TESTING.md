@@ -129,7 +129,7 @@ Keys are the catalog keys in `dist/worlds.json`. Terrain bodies can be landed on
 | lhs-1140 | LHS 1140 | - | - | no (surface hold) |
 | lhs-1140b | LHS 1140 b | lhs-1140 | terrain, walkable | yes |
 | k2-18 | K2-18 | - | - | no (surface hold) |
-| k2-18b | K2-18 b | k2-18 | - | no (ocean hold) |
+| k2-18b | K2-18 b | k2-18 | open water, not walkable | yes |
 | cancri-55 | 55 Cancri | - | - | no (surface hold) |
 | cancri-55e | 55 Cancri e | cancri-55 | terrain, walkable | yes |
 | wasp-76 | WASP-76 | - | - | no (surface hold) |
@@ -186,6 +186,7 @@ Installed only in test mode. All functions return `EZ.state()` (or a promise of 
 ### Placement (test shortcuts)
 
 - `EZ.teleportToBody(key, altitudeKm?)` — place the ship on the sunlit side of a body at radius + terrain max + altitude (default: one radius above the surface), zero velocity, nose on the body. Cancels guidance and any viewing hold.
+- `EZ.hover(key, {altitudeKm, pitchDegrees, bearingDegrees, sunDegrees, latitude, longitude}?)` — hold the ship still above the local ground for screenshots (defaults: 1 km up, nose 10° below the horizon, facing north, Sun 45° from overhead). Give both `latitude` and `longitude` to choose the site; `sunDegrees` is then ignored. Thrust releases the hold.
 - `EZ.aimAtBody(key)` — point the nose at a body's center.
 - `EZ.landAt(key?, {latitude, longitude}?)` — place the ship just above the terrain (expedition site direction when an expedition step with a site is active, else the given coordinates, default 0°N 0°E), zero velocity, then let gravity settle it onto the surface. Throws if the body has no terrain or the ship settles elsewhere. For Earth pick dry-ground coordinates (walking is refused over ocean; the ship settles at sea level).
 - `EZ.teleportToSite()` — place the ship at the current expedition step's guidance approach point (site overhead), zero velocity, nose on the site.

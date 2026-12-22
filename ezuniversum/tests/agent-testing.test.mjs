@@ -24,7 +24,7 @@ test('agent testing guide lists every body, start, and expedition', () => {
 test('agent testing guide documents the full EZ API surface', () => {
   const methods = [
     'state', 'bodyInfo', 'start', 'reset', 'goTo', 'cancel', 'setCruise', 'hold', 'releaseAll',
-    'key', 'steer', 'aimAtBody', 'aimAtSite', 'teleportToBody', 'teleportToSite', 'landAt',
+    'key', 'steer', 'aimAtBody', 'aimAtSite', 'teleportToBody', 'teleportToSite', 'landAt', 'hover',
     'toggleWalk', 'jump', 'view', 'rearView', 'undock', 'autoDock', 'skipDocking',
     'startExpedition', 'stopExpedition', 'flyToStep', 'step', 'waitFor',
   ];

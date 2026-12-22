@@ -11,7 +11,12 @@ const SKY_FADE_END_LY = 8000;
 const GALAXY_FADE_START_LY = 500;
 const GALAXY_FADE_END_LY = 7000;
 const VOLUME_STEPS = 40;
+const INSIDE_STEPS = 32;
+const NEAREST_STEP_LY = 1;
+const FARTHEST_FIRST_STEP_LY = 60;
+const FIRST_STEP_FRACTION = .02;
 const VOLUME_RESOLUTION_SCALE = .4;
+const MAX_VOLUME_PIXELS = 960 * 540;
 const ARM_LIGHT_RANGE = 8;
 const DUST_DEPTH_RANGE = 1.3;
 const NOISE_SIZE = 64;
@@ -95,6 +100,8 @@ const volumeFragment = `
   uniform vec2 barAxis;
   uniform float pixelSpread;
   uniform float mapTexels;
+  uniform float firstStep;
+  uniform float insideSteps;
   varying vec3 rayDirection;
   varying vec3 rayOrigin;
 
@@ -183,15 +190,16 @@ const volumeFragment = `
       return;
     }
     bool inside = entry <= 0.0;
-    float nearest = inside ? 0.5 : entry;
-    float stepRatio = pow(exit / nearest, 1.0 / float(STEPS));
+    float nearest = inside ? firstStep : entry;
+    float steps = inside ? insideSteps : float(STEPS);
+    float stepRatio = pow(exit / nearest, 1.0 / steps);
     float uniformStep = (exit - entry) / float(STEPS);
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     vec3 light = vec3(0.0);
     float transmittance = 1.0;
     float start = inside ? 0.0 : entry;
     float end = nearest;
-    for (int i = 0; i < STEPS; i++) {
+    for (float i = 0.0; i < steps; i++) {
       end = inside ? end * stepRatio : start + uniformStep;
       float stepLength = end - start;
       vec3 emission;
@@ -215,9 +223,11 @@ const volumeFragment = `
 
 const compositeFragment = `
   uniform sampler2D volume;
+  uniform sampler2D starLight;
   uniform vec2 resolution;
   void main() {
     gl_FragColor = texture2D(volume, gl_FragCoord.xy / resolution);
+    gl_FragColor.rgb += texelFetch(starLight, ivec2(gl_FragCoord.xy), 0).rgb;
   }
 `;
 
@@ -290,7 +300,7 @@ function createNoiseVolume(size) {
   texture.format = THREE.RedFormat;
   texture.type = THREE.UnsignedByteType;
   texture.wrapS = texture.wrapT = texture.wrapR = THREE.RepeatWrapping;
-  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.minFilter = THREE.LinearMipmapNearestFilter;
   texture.magFilter = THREE.LinearFilter;
   texture.generateMipmaps = true;
   texture.unpackAlignment = 1;
@@ -410,18 +420,22 @@ export function createGalaxy(renderer, { center, sun, north, rotation, compact }
   const fade = { value: 0 };
   const exposure = { value: 1 };
   const pixelSpread = { value: .001 };
+  const firstStep = { value: NEAREST_STEP_LY };
+  const insideSteps = { value: INSIDE_STEPS };
   const pixelRatio = { value: 1 };
   const frameInverse = frameRotation.clone().invert();
   const localCamera = new THREE.Vector3();
   const size = compact ? 1024 : 2048;
-  const target = new THREE.WebGLRenderTarget(size, size, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  const target = new THREE.WebGLRenderTarget(size, size, { generateMipmaps: true, minFilter: THREE.LinearMipmapNearestFilter });
   target.texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
   const clumps = createNoiseVolume(NOISE_SIZE);
   const volumeTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  const starTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
+  const screenClearColor = new THREE.Color();
 
   const volume = fullScreenTriangle(new THREE.ShaderMaterial({
     uniforms: {
-      map: { value: target.texture }, clumps: { value: clumps }, fade, exposure, pixelSpread, mapTexels: { value: size },
+      map: { value: target.texture }, clumps: { value: clumps }, fade, exposure, pixelSpread, firstStep, insideSteps, mapTexels: { value: size },
       barAxis: { value: new THREE.Vector2(Math.cos(BAR_ANGLE), sense * Math.sin(BAR_ANGLE)) },
     },
     vertexShader: volumeVertex, fragmentShader: volumeFragment,
@@ -430,7 +444,7 @@ export function createGalaxy(renderer, { center, sun, north, rotation, compact }
   volumeFrame.add(volume);
   const compositeResolution = { value: new THREE.Vector2(1, 1) };
   compositeScene.add(fullScreenTriangle(new THREE.ShaderMaterial({
-    uniforms: { volume: { value: volumeTarget.texture }, resolution: compositeResolution },
+    uniforms: { volume: { value: volumeTarget.texture }, starLight: { value: starTarget.texture }, resolution: compositeResolution },
     vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
     fragmentShader: compositeFragment,
     transparent: true, depthTest: false, depthWrite: false,
@@ -459,7 +473,9 @@ export function createGalaxy(renderer, { center, sun, north, rotation, compact }
 
   function resize(width, height) {
     compositeResolution.value.set(width, height);
-    volumeTarget.setSize(Math.max(1, Math.round(width * VOLUME_RESOLUTION_SCALE)), Math.max(1, Math.round(height * VOLUME_RESOLUTION_SCALE)));
+    starTarget.setSize(Math.max(1, width), Math.max(1, height));
+    const scale = Math.min(VOLUME_RESOLUTION_SCALE, Math.sqrt(MAX_VOLUME_PIXELS / Math.max(1, width * height)));
+    volumeTarget.setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
   }
 
   let skyFade = 1;
@@ -469,6 +485,8 @@ export function createGalaxy(renderer, { center, sun, north, rotation, compact }
     skyFade = 1 - THREE.MathUtils.smoothstep(fromSunLy, SKY_FADE_START_LY, SKY_FADE_END_LY);
     camera.position.subVectors(observer, center.position).divideScalar(LIGHT_YEAR);
     camera.quaternion.copy(orientation);
+    firstStep.value = THREE.MathUtils.clamp(FIRST_STEP_FRACTION * camera.position.length(), NEAREST_STEP_LY, FARTHEST_FIRST_STEP_LY);
+    insideSteps.value = Math.ceil(INSIDE_STEPS * Math.log(GALAXY_RADIUS_LY / firstStep.value) / Math.log(GALAXY_RADIUS_LY / NEAREST_STEP_LY));
     exposure.value = 1 / (1 + 2 * surroundingLight(localCamera.copy(camera.position).applyQuaternion(frameInverse)));
   }
 
@@ -477,9 +495,14 @@ export function createGalaxy(renderer, { center, sun, north, rotation, compact }
     renderer.setRenderTarget(volumeTarget);
     pixelSpread.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / volumeTarget.height;
     renderer.render(volumeScene, camera);
+    renderer.setRenderTarget(starTarget);
+    renderer.getClearColor(screenClearColor);
+    renderer.setClearColor(0x000000);
+    renderer.clear();
+    renderer.setClearColor(screenClearColor);
+    renderer.render(scene, camera);
     renderer.setRenderTarget(previous);
     renderer.render(compositeScene, camera);
-    renderer.render(scene, camera);
   }
 
   function drawFace(faceCamera, faceSize) {
@@ -489,7 +512,7 @@ export function createGalaxy(renderer, { center, sun, north, rotation, compact }
   }
 
   return {
-    scene, volumeScene, compositeScene, volumeTarget, camera, bake, update, draw, drawFace, resize, pixelRatio,
+    scene, volumeScene, compositeScene, targets: [volumeTarget, starTarget], camera, bake, update, draw, drawFace, resize, pixelRatio,
     get visible() { return fade.value > 0; },
     get skyFade() { return skyFade; },
     textures: [target.texture, clumps],

@@ -38,8 +38,16 @@ test('local hills vary a flat elevation cell and fade into sea-level water', () 
   const height = (longitude) => flat.heightAt(flat.directionAt(0, longitude, new Vector3()));
   const samples = Array.from({ length: 21 }, (_, index) => height(-1.35 + index * .01));
   assert.ok(Math.max(...samples) - Math.min(...samples) > .02);
-  assert.ok(Math.abs(height(-.001)) < .001);
-  assert.equal(height(.01), 0);
+  assert.ok(height(-.2) > 0);
+  assert.equal(height(.2), 0);
+  assert.ok(flat.isWater(flat.directionAt(0, .2, new Vector3())));
+  assert.ok(!flat.isWater(flat.directionAt(0, -.2, new Vector3())));
+  let previous = height(-.2);
+  for (let step = 1; step <= 4000; step++) {
+    const next = height(-.2 + step * .0001);
+    assert.ok(Math.abs(next - previous) < .012);
+    previous = next;
+  }
 });
 
 test('a fast Earth descent hits the sampled rock or sea surface and can lift off again', () => {

@@ -1004,6 +1004,7 @@ function stepEncyclopedia(direction) {
 
 function selectTarget(key) {
   target = key;
+  scene.expectWorld(key);
   courseMessage = '';
   for (const button of destinations) button.setAttribute('aria-pressed', String(button.dataset.body === key));
   if (encyclopedia[key]) renderEncyclopedia(key);
@@ -2001,6 +2002,7 @@ let showcaseBody = null;
 export function showShowcase(key) {
   startingSite = key;
   resetFlight();
+  scene.expectWorld(showcaseKeys[(showcaseKeys.indexOf(key) + 1) % showcaseKeys.length]);
   showcaseBody = bodies[key];
   showcaseOffset.subVectors(bodies.sun.position, showcaseBody.position).setY(0).normalize()
     .applyAxisAngle(worldUp, showcasePhaseAngle);
@@ -2390,6 +2392,36 @@ function testTeleportToBody(key, altitudeKm) {
   return testState();
 }
 
+function testHover(key, options = {}) {
+  const body = testBody(key);
+  const { altitudeKm = 1, pitchDegrees = -10, bearingDegrees = 0, sunDegrees = 45, latitude, longitude } = options;
+  testPark();
+  recenterWorld(systemAt(body.position));
+  const terrain = terrains.get(body);
+  if (latitude === undefined || longitude === undefined) {
+    testDirection.subVectors((lightSource(body) ?? bodies.sun).position, body.position).normalize();
+    viewDirection.copy(worldUp).cross(testDirection).normalize();
+    testDirection.applyAxisAngle(viewDirection, sunDegrees * Math.PI / 180);
+  } else {
+    const north = latitude * Math.PI / 180;
+    const east = longitude * Math.PI / 180;
+    testDirection.set(Math.cos(north) * Math.cos(east), Math.sin(north), -Math.cos(north) * Math.sin(east));
+    if (terrain?.rotation) testDirection.applyQuaternion(terrain.rotation);
+  }
+  testPoint.copy(testDirection)
+    .multiplyScalar(body.radius + (terrain?.heightAt(testDirection) ?? 0) + altitudeKm).add(body.position);
+  flight.holdAt(testPoint, body);
+  viewDirection.copy(worldUp).projectOnPlane(testDirection).normalize()
+    .applyAxisAngle(testDirection, -bearingDegrees * Math.PI / 180);
+  const pitch = pitchDegrees * Math.PI / 180;
+  viewDirection.multiplyScalar(Math.cos(pitch)).addScaledVector(testDirection, Math.sin(pitch));
+  viewMatrix.lookAt(origin, viewDirection, testDirection);
+  goal.setFromRotationMatrix(viewMatrix);
+  orientation.copy(goal);
+  selectTarget(key);
+  return testState();
+}
+
 function testTeleportToSite() {
   const step = expeditionProgress.step;
   if (!step || step.kind === 'walk') throw new Error('teleportToSite() needs an active expedition step with a site');
@@ -2534,6 +2566,7 @@ if (testMode) {
     aimAtSite: testAimAtSite,
     teleportToBody: testTeleportToBody,
     teleportToSite: testTeleportToSite,
+    hover: testHover,
     landAt: testLandAt,
     toggleWalk: testToggleWalk,
     jump: testJump,

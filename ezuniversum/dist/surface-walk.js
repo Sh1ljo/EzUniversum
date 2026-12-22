@@ -5,6 +5,7 @@ const eyeHeight = .0017;
 const walkingSpeed = .0016;
 const sprintSpeed = .0048;
 const jumpSpeed = .003;
+const parkingPasses = 6;
 
 export function createSurfaceWalk(terrain, radius, center = new Vector3(), surfaceGravity = .00981) {
   const jumpGravity = Math.max(.0005, surfaceGravity);
@@ -31,13 +32,18 @@ export function createSurfaceWalk(terrain, radius, center = new Vector3(), surfa
     result.copy(candidate).setLength(radius + terrain.heightAt(candidate) + eyeHeight);
   }
 
-  function parkShip() {
+  function levelShip() {
     const feet = gearMounts.map(mount => new Vector3(mount.x, -gearClearance, mount.z)
       .multiplyScalar(shipModelKmPerUnit).applyQuaternion(shipOrientation).add(shipLocal));
     for (const foot of feet) foot.setLength(radius + terrain.heightAt(foot));
     const across = new Vector3().subVectors(feet[2], feet[1]);
     const groundNormal = new Vector3().subVectors(feet[1], feet[0]).cross(across).normalize();
-    shipOrientation.premultiply(new Quaternion().setFromUnitVectors(up, groundNormal));
+    const shipUp = new Vector3(0, 1, 0).applyQuaternion(shipOrientation);
+    shipOrientation.premultiply(new Quaternion().setFromUnitVectors(shipUp, groundNormal));
+  }
+
+  function parkShip() {
+    for (let pass = 0; pass < parkingPasses; pass++) levelShip();
     let lift = -Infinity;
     for (const mount of gearMounts) {
       candidate.set(mount.x, -gearClearance, mount.z).multiplyScalar(shipModelKmPerUnit)

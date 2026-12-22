@@ -51,7 +51,12 @@ export function catalogOrder(definitions) {
     if (world.activity !== undefined && (!Number.isFinite(world.activity) || world.activity < 0 || world.activity > 1 || world.absoluteMagnitude === undefined)) fail('activity must be a number from 0 to 1 on a star');
     if (world.terrain && (key === 'earth' || key === 'sun')) fail('this body uses a dedicated surface renderer');
     if (world.terrain && (world.landable === false || (world.polarRadius && world.polarRadius !== world.radius))) fail('rocky terrain requires a spherical, landable body');
-    if (world.atmosphere && (!(world.atmosphere.scale > 1) || !vector(world.atmosphere.day, 3) || !vector(world.atmosphere.dusk, 3) || !Number.isFinite(world.atmosphere.strength))) fail('invalid atmosphere');
+    if (world.atmosphere && (!(world.atmosphere.scale > 1) || !vector(world.atmosphere.day, 3) || !vector(world.atmosphere.dusk, 3))) fail('invalid atmosphere');
+    if (world.atmosphere && (world.terrain || key === 'earth') && (!(world.atmosphere.depth > 0) || !vector(world.atmosphere.horizon, 3))) fail('atmosphere over terrain needs depth and horizon');
+    if (world.atmosphere && !world.terrain && key !== 'earth' && !Number.isFinite(world.atmosphere.strength)) fail('atmosphere without terrain needs strength');
+    if (world.terrain?.ocean !== undefined && !['water', 'magma'].includes(world.terrain.ocean)) fail('terrain ocean must be "water" or "magma"');
+    if ((world.terrain?.ocean === 'water' || key === 'earth') !== (world.waterTint !== undefined)) fail('waterTint belongs to worlds with a water ocean');
+    if (world.waterTint !== undefined && !vector(world.waterTint, 3)) fail('invalid waterTint');
     if (world.orbitStart !== undefined && typeof world.orbitStart !== 'boolean') fail('invalid orbitStart');
     if (world.source && !/^https?:\/\//i.test(world.source)) fail('source must be an HTTP or HTTPS URL');
   }

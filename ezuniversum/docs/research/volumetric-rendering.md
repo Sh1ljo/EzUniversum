@@ -28,7 +28,7 @@ The pass outputs premultiplied color L and alpha 1 − T, so the background star
 
 A galaxy spans 120,000 light-years but the ship can be inside it, close to structures a few light-years across. Uniform steps cannot cover both. The game uses:
 
-- **Inside the volume:** exponentially spaced steps from half a light-year out to where the ray leaves the galaxy, so each step is a fixed fraction of its distance. Nearby structure is sampled finely and parallax works at every scale.
+- **Inside the volume:** exponentially spaced steps out to where the ray leaves the galaxy, so each step is a fixed fraction of its distance. Nearby structure is sampled finely and parallax works at every scale. The first step is 2% of the distance to the galactic center, held between 1 and 60 light-years, because the finest structures (nuclear cluster, molecular ring) exist only near the center. The number of steps falls with the range to cover, so the growth per step stays the same: 32 near the center and 21 in the outer disk.
 - **Outside the volume:** the ray is clipped to the galaxy's bounding slab and stepped uniformly between entry and exit.
 - **Jitter:** each pixel offsets its steps by a hashed fraction of a step, trading banding for fine noise.
 
@@ -38,7 +38,7 @@ The disk's spiral pattern is baked once into a 2D texture (emission and dust opt
 
 ## Cost control
 
-The volume is ray marched with 40 steps into a render target at 40% of the screen resolution and upscaled with bilinear filtering; galaxy light is smooth, and the sharp stars come from point sprites drawn at full resolution. The renderer's existing adaptive pixel ratio reduces this target with the rest of the frame on slow GPUs.
+The volume is ray marched with 40 steps from outside, or at most 32 from inside, into a render target at 40% of the screen resolution, capped at 960 × 540 pixels so high-density displays do not pay more for light that is smooth anyway. It is upscaled with bilinear filtering, and the sharp stars come from point sprites drawn at full resolution. The sprites go into their own single-sample target, and the composite adds them to the volume: blending tens of thousands of overlapping sprites into the multisampled screen cost up to 6 ms inside a spiral arm, against 0.5 ms this way. The renderer's existing adaptive pixel ratio reduces this target with the rest of the frame on slow GPUs.
 
 Measured on Intel UHD Graphics (Direct3D 11 through ANGLE), 844 × 889 drawing buffer:
 
@@ -49,3 +49,13 @@ Measured on Intel UHD Graphics (Direct3D 11 through ANGLE), 844 × 889 drawing b
 | Mipmapped noise volume sampled with an explicit level from each sample's footprint | 6–8 ms at 40% resolution, all views |
 
 Without mipmaps, neighboring pixels fetched noise texels far apart in the volume and every fetch missed the texture cache; one 3D fetch per step cost 12 ms on its own. The footprint is the larger of the pixel's width at the sample's distance and a quarter of the step length.
+
+Measured on the same GPU at 1920 × 1080, volume and star sprites together:
+
+| View | 40 steps from 0.5 light-years, trilinear mipmaps, sprites on the multisampled screen | Current |
+| --- | --- | --- |
+| Whole galaxy | 5.7 ms | 1.6 ms |
+| Inside the bulge | 13.9 ms | 3.5–4.6 ms |
+| Inside a spiral arm | 14.3 ms | 2.9 ms |
+
+Both the baked map and the noise volume use the nearest mipmap level instead of blending two, which halves the texels read per fetch. In a frame from a flight toward the center, the current version is closer to a 400-step reference (mean difference 1.7 of 255) than the earlier one was (5.1).
