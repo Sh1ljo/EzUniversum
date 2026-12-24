@@ -3,6 +3,9 @@ import { LIGHT_YEAR } from './ephemeris.js';
 import {
   MAGELLANIC_HALF_THICKNESS_LY, MAGELLANIC_RADIUS_LY, magellanicBakeFragment, magellanicLayout, magellanicLight, magellanicSample, magellanicStars,
 } from './magellanic-cloud.js';
+import {
+  SOMBRERO_HALF_THICKNESS_LY, SOMBRERO_RADIUS_LY, sombreroBakeFragment, sombreroLayout, sombreroLight, sombreroMarch, sombreroStars,
+} from './sombrero-galaxy.js';
 
 export const GALAXY_RADIUS_LY = 60000;
 export const SUN_GALACTIC_RADIUS_LY = 26670;
@@ -15,6 +18,9 @@ const GALAXY_FADE_START_LY = 500;
 const GALAXY_FADE_END_LY = 7000;
 const VOLUME_STEPS = 40;
 const MAGELLANIC_VOLUME_STEPS = 28;
+const SOMBRERO_VOLUME_STEPS = 22;
+const HIDDEN_BELOW_PIXELS = 3;
+const FULL_ABOVE_PIXELS = 8;
 const STARS_RESOLVED_WITHIN_RADII = 4;
 const INSIDE_STEPS = 32;
 const NEAREST_STEP_LY = 1;
@@ -136,7 +142,38 @@ const milkyWaySample = `
   }
 `;
 
-const volumeFragment = ({ radius, halfThickness, steps, sample }) => `
+const sampledMarch = sample => `
+  ${sample}
+
+  void marchGalaxy(vec3 origin, vec3 direction, float entry, float exit, float jitter, out vec3 light, out float opacity) {
+    bool inside = entry <= 0.0;
+    float nearest = inside ? firstStep : entry;
+    float steps = inside ? insideSteps : float(STEPS);
+    float stepRatio = pow(exit / nearest, 1.0 / steps);
+    float uniformStep = (exit - entry) / float(STEPS);
+    light = vec3(0.0);
+    float transmittance = 1.0;
+    float start = inside ? 0.0 : entry;
+    float end = nearest;
+    for (float i = 0.0; i < steps; i++) {
+      end = inside ? end * stepRatio : start + uniformStep;
+      float stepLength = end - start;
+      vec3 emission;
+      float extinction;
+      float distance = start + jitter * stepLength;
+      sampleGalaxy(origin + direction * distance, stepLength, max(distance * pixelSpread, 0.25 * stepLength), emission, extinction);
+      float opticalDepth = extinction * stepLength;
+      float absorbed = 1.0 - exp(-opticalDepth);
+      light += transmittance * emission * (opticalDepth > 1e-4 ? absorbed / extinction : stepLength);
+      transmittance *= 1.0 - absorbed;
+      start = end;
+      if (transmittance < 0.01) break;
+    }
+    opacity = 1.0 - transmittance;
+  }
+`;
+
+const volumeFragment = ({ radius, halfThickness, steps, march }) => `
   uniform sampler2D map;
   uniform sampler3D clumps;
   uniform float fade;
@@ -188,7 +225,7 @@ const volumeFragment = ({ radius, halfThickness, steps, sample }) => `
     return textureLod(clumps, p / period + offset, log2(max(footprint * ${NOISE_SIZE.toFixed(1)} / period, 1.0))).r;
   }
 
-  ${sample}
+  ${march}
 
   void main() {
     vec3 direction = normalize(rayDirection);
@@ -198,35 +235,16 @@ const volumeFragment = ({ radius, halfThickness, steps, sample }) => `
       gl_FragColor = vec4(0.0);
       return;
     }
-    bool inside = entry <= 0.0;
-    float nearest = inside ? firstStep : entry;
-    float steps = inside ? insideSteps : float(STEPS);
-    float stepRatio = pow(exit / nearest, 1.0 / steps);
-    float uniformStep = (exit - entry) / float(STEPS);
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    vec3 light = vec3(0.0);
-    float transmittance = 1.0;
-    float start = inside ? 0.0 : entry;
-    float end = nearest;
-    for (float i = 0.0; i < steps; i++) {
-      end = inside ? end * stepRatio : start + uniformStep;
-      float stepLength = end - start;
-      vec3 emission;
-      float extinction;
-      float distance = start + jitter * stepLength;
-      sampleGalaxy(rayOrigin + direction * distance, stepLength, max(distance * pixelSpread, 0.25 * stepLength), emission, extinction);
-      float opticalDepth = extinction * stepLength;
-      float absorbed = 1.0 - exp(-opticalDepth);
-      light += transmittance * emission * (opticalDepth > 1e-4 ? absorbed / extinction : stepLength);
-      transmittance *= 1.0 - absorbed;
-      start = end;
-      if (transmittance < 0.01) break;
-    }
+    vec3 light;
+    float opacity;
+    marchGalaxy(rayOrigin, direction, entry, exit, jitter, light, opacity);
     vec3 exposed = 1.7 * exposure * light;
     float luminance = dot(exposed, vec3(0.3, 0.55, 0.15));
     vec3 color = min(exposed * ((1.0 - exp(-luminance)) / max(luminance, 1e-6)), 1.0);
     color = mix(color, vec3(dot(color, vec3(0.3, 0.55, 0.15))), 0.25 * smoothstep(1.0, 4.0, luminance));
-    gl_FragColor = vec4(color, 1.0 - transmittance) * fade;
+    color += (jitter - 0.5) / 255.0 * min(1.0, 400.0 * luminance);
+    gl_FragColor = vec4(max(color, 0.0), opacity) * fade;
   }
 `;
 
@@ -426,7 +444,7 @@ function clearTransparent(renderer, screenColor) {
   renderer.setClearColor(screenColor, alpha);
 }
 
-export function createGalaxies(renderer, { center, sun, north, rotation, cloud, tarantula, skyDirection, compact }) {
+export function createGalaxies(renderer, { center, sun, north, rotation, cloud, tarantula, sombrero, skyDirection, compact }) {
   const scene = new THREE.Scene();
   const volumeScene = new THREE.Scene();
   const compositeScene = new THREE.Scene();
@@ -436,7 +454,7 @@ export function createGalaxies(renderer, { center, sun, north, rotation, cloud, 
   const sense = Math.sign(side.dot(rotation)) || 1;
   const layout = magellanicLayout(cloud, sun, skyDirection);
 
-  const fade = { value: 0 };
+  let modelFade = 0;
   const exposure = { value: 1 };
   const pixelSpread = { value: .001 };
   const pixelRatio = { value: 1 };
@@ -445,16 +463,17 @@ export function createGalaxies(renderer, { center, sun, north, rotation, cloud, 
   const starTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
   const screenClearColor = new THREE.Color();
 
-  function addGalaxy({ position, orientation, radius, halfThickness, steps, sample, uniforms, mapSize, bakeFragment, bakeUniforms, stars, lightAt }) {
+  function addGalaxy({ position, orientation, radius, halfThickness, steps, march, uniforms, mapSize, bakeFragment, bakeUniforms, stars, lightAt }) {
     const target = new THREE.WebGLRenderTarget(mapSize, mapSize, { generateMipmaps: true, minFilter: THREE.LinearMipmapNearestFilter });
     target.texture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+    const fade = { value: 0 };
     const firstStep = { value: NEAREST_STEP_LY };
     const insideSteps = { value: INSIDE_STEPS };
     const volume = fullScreenTriangle(new THREE.ShaderMaterial({
       uniforms: {
         map: { value: target.texture }, clumps: { value: clumps }, fade, exposure, pixelSpread, firstStep, insideSteps, mapTexels: { value: mapSize }, ...uniforms,
       },
-      vertexShader: volumeVertex, fragmentShader: volumeFragment({ radius, halfThickness, steps, sample }),
+      vertexShader: volumeVertex, fragmentShader: volumeFragment({ radius, halfThickness, steps, march }),
       depthTest: false, depthWrite: false,
       blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     }));
@@ -464,14 +483,14 @@ export function createGalaxies(renderer, { center, sun, north, rotation, cloud, 
     starCloud.quaternion.copy(orientation);
     scene.add(starCloud);
     return {
-      position, radius, volume, starCloud, firstStep, insideSteps, target, bakeFragment, bakeUniforms, lightAt,
+      position, radius, fade, volume, starCloud, firstStep, insideSteps, target, bakeFragment, bakeUniforms, lightAt,
       inverse: orientation.clone().invert(), offset: new THREE.Vector3(), local: new THREE.Vector3(),
     };
   }
 
   const milkyWay = addGalaxy({
     position: center.position, orientation: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(towardSun, north, side)),
-    radius: GALAXY_RADIUS_LY, halfThickness: GALAXY_HALF_THICKNESS_LY, steps: VOLUME_STEPS, sample: milkyWaySample,
+    radius: GALAXY_RADIUS_LY, halfThickness: GALAXY_HALF_THICKNESS_LY, steps: VOLUME_STEPS, march: sampledMarch(milkyWaySample),
     uniforms: { barAxis: { value: new THREE.Vector2(Math.cos(BAR_ANGLE), sense * Math.sin(BAR_ANGLE)) } },
     mapSize: compact ? 1024 : 2048, bakeFragment, bakeUniforms: { sense: { value: sense } },
     stars: milkyWayStars(compact ? 20000 : 45000, sense, seededRandom(26670)), lightAt: surroundingLight,
@@ -481,7 +500,7 @@ export function createGalaxies(renderer, { center, sun, north, rotation, cloud, 
   const barCenter = { value: layout.barCenter };
   const magellanicCloud = addGalaxy({
     position: cloud.position, orientation: layout.rotation,
-    radius: MAGELLANIC_RADIUS_LY, halfThickness: MAGELLANIC_HALF_THICKNESS_LY, steps: MAGELLANIC_VOLUME_STEPS, sample: magellanicSample,
+    radius: MAGELLANIC_RADIUS_LY, halfThickness: MAGELLANIC_HALF_THICKNESS_LY, steps: MAGELLANIC_VOLUME_STEPS, march: sampledMarch(magellanicSample),
     uniforms: { barCenter },
     mapSize: compact ? 512 : 1024, bakeFragment: magellanicBakeFragment(galaxyNoise),
     bakeUniforms: {
@@ -489,7 +508,13 @@ export function createGalaxies(renderer, { center, sun, north, rotation, cloud, 
     },
     stars: magellanicStars(compact ? 8000 : 18000, layout, tarantulaPosition, seededRandom(161700), gaussian), lightAt: point => magellanicLight(point, layout),
   });
-  const galaxies = [milkyWay, magellanicCloud];
+  const sombreroGalaxy = addGalaxy({
+    position: sombrero.position, orientation: sombreroLayout(sombrero, sun).rotation,
+    radius: SOMBRERO_RADIUS_LY, halfThickness: SOMBRERO_HALF_THICKNESS_LY, steps: SOMBRERO_VOLUME_STEPS, march: sombreroMarch,
+    mapSize: compact ? 512 : 1024, bakeFragment: sombreroBakeFragment(galaxyNoise), bakeUniforms: {},
+    stars: sombreroStars(compact ? 7000 : 16000, seededRandom(4594), gaussian), lightAt: sombreroLight,
+  });
+  const galaxies = [milkyWay, magellanicCloud, sombreroGalaxy];
 
   const compositeResolution = { value: new THREE.Vector2(1, 1) };
   compositeScene.add(fullScreenTriangle(new THREE.ShaderMaterial({
@@ -531,17 +556,25 @@ export function createGalaxies(renderer, { center, sun, north, rotation, cloud, 
   let skyFade = 1;
   function update(observer, orientation) {
     const fromSunLy = observer.distanceTo(sun.position) / LIGHT_YEAR;
-    fade.value = THREE.MathUtils.smoothstep(fromSunLy, GALAXY_FADE_START_LY, GALAXY_FADE_END_LY);
+    modelFade = THREE.MathUtils.smoothstep(fromSunLy, GALAXY_FADE_START_LY, GALAXY_FADE_END_LY);
     skyFade = 1 - THREE.MathUtils.smoothstep(fromSunLy, SKY_FADE_START_LY, SKY_FADE_END_LY);
-    camera.position.subVectors(observer, center.position).divideScalar(LIGHT_YEAR);
+    let frame = galaxies[0];
+    for (const galaxy of galaxies) {
+      if (observer.distanceToSquared(galaxy.position) < observer.distanceToSquared(frame.position)) frame = galaxy;
+    }
+    camera.position.subVectors(observer, frame.position).divideScalar(LIGHT_YEAR);
     camera.quaternion.copy(orientation);
     let light = 0;
+    const pixelAngle = volumePixelAngle();
     for (const galaxy of galaxies) {
       const { offset, local, firstStep, insideSteps, volume, starCloud } = galaxy;
-      volume.position.subVectors(galaxy.position, center.position).divideScalar(LIGHT_YEAR);
+      volume.position.subVectors(galaxy.position, frame.position).divideScalar(LIGHT_YEAR);
       starCloud.position.copy(volume.position);
       offset.subVectors(observer, galaxy.position).divideScalar(LIGHT_YEAR);
       const distance = offset.length();
+      const radiusPixels = galaxy.radius / distance / pixelAngle;
+      galaxy.fade.value = modelFade * THREE.MathUtils.smoothstep(radiusPixels, HIDDEN_BELOW_PIXELS, FULL_ABOVE_PIXELS);
+      volume.visible = starCloud.visible = galaxy.fade.value > 0;
       volume.renderOrder = -distance;
       firstStep.value = THREE.MathUtils.clamp(FIRST_STEP_FRACTION * distance, NEAREST_STEP_LY, FARTHEST_FIRST_STEP_LY);
       insideSteps.value = Math.ceil(INSIDE_STEPS * Math.log(galaxy.radius / firstStep.value) / Math.log(GALAXY_RADIUS_LY / NEAREST_STEP_LY));
@@ -550,11 +583,15 @@ export function createGalaxies(renderer, { center, sun, north, rotation, cloud, 
     exposure.value = 1 / (1 + 2 * light);
   }
 
+  function volumePixelAngle() {
+    return 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / volumeTarget.height;
+  }
+
   function draw() {
     const previous = renderer.getRenderTarget();
     renderer.setRenderTarget(volumeTarget);
     clearTransparent(renderer, screenClearColor);
-    pixelSpread.value = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / volumeTarget.height;
+    pixelSpread.value = volumePixelAngle();
     renderer.render(volumeScene, camera);
     renderer.setRenderTarget(starTarget);
     clearTransparent(renderer, screenClearColor);
@@ -572,7 +609,7 @@ export function createGalaxies(renderer, { center, sun, north, rotation, cloud, 
 
   return {
     scene, volumeScene, compositeScene, targets: [volumeTarget, starTarget], camera, bake, update, draw, drawFace, resize, pixelRatio,
-    get visible() { return fade.value > 0; },
+    get visible() { return modelFade > 0; },
     get skyFade() { return skyFade; },
     textures: [...galaxies.map(({ target }) => target.texture), clumps],
   };

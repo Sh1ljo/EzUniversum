@@ -31,6 +31,7 @@ const lensFragment = `
 
   const float WEAK_FIELD_RADIUS = ${WEAK_FIELD_RADIUS.toFixed(1)};
   const float PI = ${Math.PI};
+  const float SEAM_BLEND = 0.7;
   const float PEAK_PROFILE = 0.4878;
 
   float hash(vec2 p) {
@@ -111,7 +112,10 @@ const lensFragment = `
     float shift = observerShift / (timeDilation * (1.0 - orbitRate * angularMomentum));
     float angle = atan(hit.z, hit.x);
     float swirl = angle + time * 0.9 * pow(inner / radius, 1.5) + 2.2 * log(radius);
-    float streaks = 0.3 + 0.7 * smoothstep(0.3, 0.75, fbm(vec2(swirl * 3.0, radius * 1.4)));
+    float pattern = fbm(vec2(swirl * 3.0, radius * 1.4));
+    float seam = (angle - PI + SEAM_BLEND) / SEAM_BLEND;
+    if (seam > 0.0) pattern = mix(pattern, fbm(vec2((swirl - 2.0 * PI) * 3.0, radius * 1.4)), seam);
+    float streaks = 0.3 + 0.7 * smoothstep(0.3, 0.75, pattern);
     float edge = smoothstep(inner, inner * 1.08, radius) * (1.0 - smoothstep(diskRadii.y * 0.5, diskRadii.y, radius));
     vec3 tint = pow(blackbody(4800.0 * profile * shift), vec3(2.2));
     float intensity = pow(shift, 4.0) * pow(profile, 4.0) * 1.4 + 0.12 * profile * shift;
@@ -189,11 +193,17 @@ const lensFragment = `
 
 const FACE_COUNT = 6;
 
-export function createBlackHole(body, up) {
+export function createLensTargets() {
+  return {
+    screen: new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false }),
+    background: new THREE.WebGLCubeRenderTarget(CUBE_SIZE, { generateMipmaps: false }),
+  };
+}
+
+export function createBlackHole(body, up, { screen, background }) {
   const group = new THREE.Group();
   group.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), up);
   const inverseOrientation = group.quaternion.clone().invert();
-  const background = new THREE.WebGLCubeRenderTarget(CUBE_SIZE, { generateMipmaps: false });
   const cubeCamera = new THREE.CubeCamera(1e-4, 1e6, background);
   const uniforms = {
     background: { value: background.texture },
@@ -205,7 +215,6 @@ export function createBlackHole(body, up) {
     time: { value: 0 },
     screenSky: { value: null },
   };
-  const screen = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
   uniforms.screenSky.value = screen.texture;
   const triangle = new THREE.BufferGeometry();
   triangle.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -263,12 +272,8 @@ export function createBlackHole(body, up) {
     if (active) renderer.render(lensScene, camera);
   }
 
-  function resize(width, height) {
-    screen.setSize(Math.max(1, width), Math.max(1, height));
-  }
-
   return {
-    group, update, renderBackground, render, resize, lensScene, background, screen,
+    group, update, renderBackground, render, lensScene,
     get active() { return active; },
   };
 }

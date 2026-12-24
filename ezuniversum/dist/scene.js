@@ -1,9 +1,9 @@
 import { worlds as catalog, worldOrder, mapFile, worldAsset } from './world-catalog.js';
 import { surfaceOrientation } from './world-orientation.js';
 import * as THREE from './vendor/three.module.min.js';
-import { atmosphereScales, bodies, firstContact, galacticNorth, galacticRotation, largeMagellanicCloud, lightSource, skyDirection } from './flight.js';
+import { atmosphereScales, bodies, firstContact, galacticNorth, galacticRotation, largeMagellanicCloud, lightSource, skyDirection, sombreroGalaxy } from './flight.js';
 import { ASTRONOMICAL_UNIT, PARSEC } from './ephemeris.js';
-import { createBlackHole } from './black-hole.js';
+import { createBlackHole, createLensTargets } from './black-hole.js';
 import { createGalaxies } from './galaxy.js';
 import { createShip, shipModelKmPerUnit } from './ship.js';
 import { createSurfaceMesh } from './surface-mesh.js';
@@ -410,7 +410,7 @@ export async function createScene(viewport, terrains) {
   const compactGalaxy = Math.min(viewport.clientWidth, viewport.clientHeight) <= 600 || navigator.deviceMemory <= 4;
   const galaxy = createGalaxies(renderer, {
     center: bodies['sgr-a'], sun: bodies.sun, north: galacticNorth, rotation: galacticRotation,
-    cloud: largeMagellanicCloud, tarantula: bodies.r136a1, skyDirection, compact: compactGalaxy,
+    cloud: largeMagellanicCloud, tarantula: bodies.r136a1, sombrero: sombreroGalaxy, skyDirection, compact: compactGalaxy,
   });
   const worldCameras = [camera, skyCamera, galaxy.camera];
   const shipCamera = new THREE.PerspectiveCamera(42, 1, .012, 30);
@@ -699,11 +699,13 @@ export async function createScene(viewport, terrains) {
     scene.add(corona);
     return { key, body, mesh, corona };
   });
+  const lensTargets = createLensTargets();
   const blackHoles = worldOrder.filter(key => catalog[key].blackHole)
     .map(key => {
-      const towardSun = new THREE.Vector3().subVectors(bodies.sun.position, bodies[key].position).projectOnPlane(galacticNorth).normalize();
-      const diskAxis = galacticNorth.clone().multiplyScalar(Math.cos(BLACK_HOLE_DISK_TILT)).addScaledVector(towardSun, Math.sin(BLACK_HOLE_DISK_TILT));
-      return { key, lens: createBlackHole(bodies[key], diskAxis) };
+      const galaxyNorth = key === 'sombrero-core' ? sombreroGalaxy.north : galacticNorth;
+      const towardSun = new THREE.Vector3().subVectors(bodies.sun.position, bodies[key].position).projectOnPlane(galaxyNorth).normalize();
+      const diskAxis = galaxyNorth.clone().multiplyScalar(Math.cos(BLACK_HOLE_DISK_TILT)).addScaledVector(towardSun, Math.sin(BLACK_HOLE_DISK_TILT));
+      return { key, lens: createBlackHole(bodies[key], diskAxis, lensTargets) };
     });
   function makeSky(air, sunward) {
     const sky = new THREE.Mesh(geometry, new THREE.RawShaderMaterial({
@@ -921,7 +923,7 @@ export async function createScene(viewport, terrains) {
     stars.material.uniforms.pixelRatio.value = beacons.material.uniforms.pixelRatio.value = warpStars.material.uniforms.pixelRatio.value = pixelRatio;
     galaxy.pixelRatio.value = pixelRatio;
     galaxy.resize(canvas.width, canvas.height);
-    for (const { lens } of blackHoles) lens.resize(canvas.width, canvas.height);
+    lensTargets.screen.setSize(Math.max(1, canvas.width), Math.max(1, canvas.height));
     warpStars.material.uniforms.resolution.value.set(Math.max(1, width * pixelRatio), Math.max(1, height * pixelRatio));
     stars.material.uniforms.resolution.value.copy(warpStars.material.uniforms.resolution.value);
     ship.model.scale.setScalar(mobile ? .47 : .57);
@@ -942,7 +944,7 @@ export async function createScene(viewport, terrains) {
   }
   reportLoad(.9, 'Compiling shaders');
   await yieldToBrowser();
-  const offscreenTargets = [...galaxy.targets, ...blackHoles.flatMap(({ lens }) => [lens.screen, lens.background])];
+  const offscreenTargets = [...galaxy.targets, lensTargets.screen, lensTargets.background];
   for (const target of offscreenTargets) renderer.setRenderTarget(target);
   const offscreenCompiles = [sky, galaxy.volumeScene, galaxy.scene, galaxy.compositeScene]
     .map(content => renderer.compileAsync(content, galaxy.camera));
@@ -957,7 +959,7 @@ export async function createScene(viewport, terrains) {
   ]);
   galaxy.draw();
   for (const { lens } of blackHoles) {
-    renderer.setRenderTarget(lens.screen);
+    renderer.setRenderTarget(lensTargets.screen);
     renderer.render(sky, skyCamera);
     galaxy.draw();
     renderer.setRenderTarget(null);
@@ -1325,7 +1327,7 @@ export async function createScene(viewport, terrains) {
     renderer.clear();
     const lensing = blackHoles.find(({ lens }) => lens.active)?.lens;
     if (lensing) {
-      renderer.setRenderTarget(lensing.screen);
+      renderer.setRenderTarget(lensTargets.screen);
       renderer.clear();
     }
     renderer.render(sky, skyCamera);

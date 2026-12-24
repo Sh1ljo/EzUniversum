@@ -9,6 +9,7 @@ Notes on the papers, lecture courses, and talks behind EzUniversum's relativity 
 | [Sagittarius A*](sagittarius-a.md) | Mass, distance, and the Event Horizon Telescope image | `dist/worlds.json` entry for `sgr-a` |
 | [Milky Way structure](milky-way-structure.md) | Disk scale lengths and heights, bar, bulge, nuclear star cluster, nuclear disk, Central Molecular Zone | `dist/galaxy.js` volume model |
 | [Large Magellanic Cloud](large-magellanic-cloud.md) | Distance, tilt, off-center bar, star-forming regions, and why it has no planets | `dist/magellanic-cloud.js` layout |
+| [Sombrero Galaxy](sombrero-galaxy.md) | Distance, tilt, bulge, dust ring and central black hole, and why it has no planets | `dist/sombrero-galaxy.js`, `dist/worlds.json` entry for `sombrero-core` |
 | [Volumetric rendering](volumetric-rendering.md) | Emission–absorption ray marching, step placement, jitter, low-resolution compositing | `dist/galaxy.js` volume pass |
 
 ## How the notes are used

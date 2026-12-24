@@ -124,6 +124,11 @@ export const largeMagellanicCloud = {
   north: skyDirection(290.1842, 48.6489),
 };
 
+export const sombreroGalaxy = {
+  position: bodies['sombrero-core'].position.clone(),
+  north: skyDirection(189.99763, 84.37691),
+};
+
 const celestialBodies = Object.values(bodies);
 export const orbitStartKeys = worldOrder.filter(key => worlds[key].orbit && worlds[key].orbitStart !== false);
 
@@ -132,7 +137,7 @@ export function lightSource(body) {
   return body === bodies.sun || body.sky ? null : bodies.sun;
 }
 
-const homePositions = new Map([...celestialBodies, largeMagellanicCloud].map(place => [place, place.position.clone()]));
+const homePositions = new Map([...celestialBodies, largeMagellanicCloud, sombreroGalaxy].map(place => [place, place.position.clone()]));
 const systemAnchors = celestialBodies.filter(body => body === bodies.sun || body.sky);
 const homeOrigin = new Vector3();
 const frameOrigin = new Vector3();

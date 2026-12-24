@@ -5,9 +5,10 @@ import { rollHeading, steerByDrag } from '../dist/steering.js';
 import { screenBearing } from '../dist/scene.js';
 import { berthFootPad, berthSeat, createDocking, createStationFrame, shipModelKmPerUnit, stationBerths, stationDestination, stationModelKmPerMeter, undockingSeconds } from '../dist/docking.js';
 import { gearMounts, gearClearance } from '../dist/ship.js';
-import { approachSpeedLimit, AUTO_CRUISE_GAP_SECONDS, autoCruiseTarget, AUTO_THROTTLE_SECONDS, MIN_AUTO_CRUISE_SPEED, stepAutoCruise, bodies, createFlight, firstContact, gravityAt, HOME, largeMagellanicCloud, MAX_ALIGNMENT_SECONDS, MAX_ARRIVAL_PHASE, MAX_AUTO_CRUISE_SPEED, MAX_CRUISE_SPEED, MAX_SWING_SECONDS, MAX_TRIP_DURATION, MIN_AUTO_THROTTLE_SPEED, MIN_TRIP_DURATION, nearestBodyAt, orbitStartKeys, recenterOn, skyDirection, SPEED_OF_LIGHT, stationDepartureOffset, systemAt } from '../dist/flight.js';
+import { approachSpeedLimit, AUTO_CRUISE_GAP_SECONDS, autoCruiseTarget, AUTO_THROTTLE_SECONDS, MIN_AUTO_CRUISE_SPEED, stepAutoCruise, bodies, createFlight, firstContact, gravityAt, HOME, largeMagellanicCloud, MAX_ALIGNMENT_SECONDS, MAX_ARRIVAL_PHASE, MAX_AUTO_CRUISE_SPEED, MAX_CRUISE_SPEED, MAX_SWING_SECONDS, MAX_TRIP_DURATION, MIN_AUTO_THROTTLE_SPEED, MIN_TRIP_DURATION, nearestBodyAt, orbitStartKeys, recenterOn, skyDirection, sombreroGalaxy, SPEED_OF_LIGHT, stationDepartureOffset, systemAt } from '../dist/flight.js';
 import { encyclopedia, ENCYCLOPEDIA_ORDER, hasEditorialArticle } from '../dist/encyclopedia.js';
 import { magellanicLayout } from '../dist/magellanic-cloud.js';
+import { SOMBRERO_RADIUS_LY, sombreroLayout, sombreroLight, sombreroStars } from '../dist/sombrero-galaxy.js';
 import { ASTRONOMICAL_UNIT, centuriesSinceJ2000, heliocentricPosition, LIGHT_YEAR, satelliteOrbit } from '../dist/ephemeris.js';
 
 const noThrust = new Vector3();
@@ -926,6 +927,38 @@ test('the Large Magellanic Cloud keeps its place through origin moves and its st
   assert.ok(largeMagellanicCloud.position.length() < 17000 * LIGHT_YEAR);
   recenterOn(bodies.sun);
   assert.ok(largeMagellanicCloud.position.equals(home));
+});
+
+test('the Sombrero Galaxy is seen 6 degrees from edge-on and keeps its black hole at its center', () => {
+  recenterOn(bodies.sun);
+  const home = sombreroGalaxy.position.clone();
+  const towardSun = bodies.sun.position.clone().sub(home).normalize();
+  assert.ok(Math.abs(towardSun.angleTo(sombreroGalaxy.north) * 180 / Math.PI - 84) < .01);
+  const nearSide = new Vector3(1, 0, 0).applyQuaternion(sombreroLayout(sombreroGalaxy, bodies.sun).rotation);
+  assert.ok(Math.abs(nearSide.dot(sombreroGalaxy.north)) < 1e-9);
+  assert.ok(nearSide.dot(towardSun) > .99);
+  const northInSky = skyDirection(189.99763, 90 - 11.62309);
+  assert.ok(nearSide.dot(northInSky) < 0);
+  recenterOn(bodies['sombrero-core']);
+  assert.equal(sombreroGalaxy.position.length(), 0);
+  assert.equal(bodies['sombrero-core'].position.length(), 0);
+  recenterOn(bodies.sun);
+  assert.ok(sombreroGalaxy.position.equals(home));
+});
+
+test('Sombrero Galaxy star points stay finite and its light falls away from the core', () => {
+  let state = 1;
+  const random = () => (state = (state * 48271) % 2147483647) / 2147483647;
+  const gaussian = source => Math.sqrt(-2 * Math.log(Math.max(1e-9, source()))) * Math.cos(2 * Math.PI * source());
+  const { positions, tints, sizes } = sombreroStars(2000, random, gaussian);
+  assert.ok([positions, tints, sizes].every(values => values.every(Number.isFinite)));
+  for (let i = 0; i < positions.length; i += 3) assert.ok(Math.hypot(positions[i], positions[i + 2]) <= SOMBRERO_RADIUS_LY);
+  let previous = Infinity;
+  for (const x of [0, 1000, 5000, 20000, 60000]) {
+    const light = sombreroLight({ x, y: 0, z: 0 });
+    assert.ok(light > 0 && light < previous);
+    previous = light;
+  }
 });
 
 test('encyclopedia covers every celestial body with highlights, full data, and fun facts', () => {

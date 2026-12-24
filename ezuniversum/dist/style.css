@@ -185,6 +185,7 @@ button:disabled { opacity: .46; cursor: default; }
 .planet-icon.black-hole, .compare-orb.black-hole { background: radial-gradient(circle, #000 0 38%, #ffe0b0 44%, #e2661e 54%, #3c1004 68%, #0000 71%); box-shadow: none; }
 .planet-icon.galaxy { background: radial-gradient(circle, #fff3d6 0 9%, #f0c890 17%, #8ea8e6 38%, #34437c 58%, #0000 70%); box-shadow: none; transform: rotate(-24deg) scaleY(.55); }
 .planet-icon.magellanic-cloud { background: radial-gradient(circle at 72% 34%, #ff9db4 0 6%, #ff9db400 16%), radial-gradient(ellipse 46% 15% at 52% 56%, #fff0d2 0 45%, #fff0d200 100%), radial-gradient(circle at 46% 50%, #9fb4e8 0 18%, #46548c 44%, #0000 68%); transform: rotate(18deg); }
+.planet-icon.sombrero-galaxy { background: radial-gradient(ellipse 50% 7% at 50% 57%, #2a1610 0 72%, #2a161000 100%), radial-gradient(ellipse 50% 12% at 50% 55%, #c9d4ee 0 40%, #c9d4ee00 100%), radial-gradient(ellipse 34% 30% at 50% 50%, #fff6df 0 18%, #f2cf95 45%, #a8743f66 75%, #0000 100%); transform: rotate(-8deg); }
 .select-dot { width: 6px; height: 6px; border: 1px solid var(--muted); }
 [aria-pressed="true"] .select-dot { background: var(--ice); border-color: var(--ice); }
 .guide-top { display: flex; align-items: center; gap: 6px; }

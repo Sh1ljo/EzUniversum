@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const sleep = (milliseconds) => new Promise(resolvePromise => setTimeout(resolvePromise, milliseconds));
 const worldKeys = Object.keys(JSON.parse(readFileSync(join(root, 'dist', 'worlds.json'), 'utf8')));
-const galaxyKeys = ['milky-way', 'magellanic-cloud'];
+const galaxyKeys = ['milky-way', 'magellanic-cloud', 'sombrero-galaxy'];
 const dryLandings = { earth: { latitude: 37.4, longitude: -122.1 }, 'kepler-186f': { latitude: 25, longitude: -25 } };
 const { expeditions } = await import('../dist/expeditions.js');
 

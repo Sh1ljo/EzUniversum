@@ -2889,6 +2889,508 @@
     "insight": "Gases such as sodium, potassium and titanium oxide absorb light well, but none of them alone makes a planet this black.",
     "source": "https://science.nasa.gov/exoplanet-catalog/tres-2-b/"
   },
+  "gliese-12": {
+    "name": "Gliese 12",
+    "type": "Red dwarf star",
+    "radius": 184360,
+    "gravitationalParameter": 33841672205,
+    "landable": false,
+    "clearance": 2000,
+    "absoluteMagnitude": 12.17,
+    "photosphere": [
+      1,
+      0.525,
+      0.15
+    ],
+    "activity": 0.2,
+    "beacon": [
+      1,
+      0.61,
+      0.43
+    ],
+    "sky": {
+      "rightAscension": 3.95791,
+      "declination": 13.55762,
+      "distanceLy": 39.82
+    },
+    "description": "A small, quiet red dwarf in Pisces. It is only about a quarter of the Sun’s width and shows few flares, which makes its planet a good place to look for an atmosphere.",
+    "facts": [
+      [
+        "Spectral type",
+        "M4 V red dwarf"
+      ],
+      [
+        "Surface temperature",
+        "≈ 3,050 °C"
+      ],
+      [
+        "Mass",
+        "26% of the Sun"
+      ],
+      [
+        "Distance from the Sun",
+        "40 light-years"
+      ]
+    ],
+    "insight": "Gliese 12 gives off so little light that it cannot be seen without a telescope even from 40 light-years away.",
+    "source": "https://exoplanetarchive.ipac.caltech.edu/overview/gliese%2012%20b"
+  },
+  "gliese-12b": {
+    "name": "Gliese 12 b",
+    "type": "Rocky exoplanet",
+    "radius": 5925,
+    "gravitationalParameter": 378670,
+    "albedo": 0.3,
+    "host": "gliese-12",
+    "lockedTo": "gliese-12",
+    "orbit": {
+      "distanceAU": 0.067,
+      "periodDays": 12.761418,
+      "longitudeDegrees": 235
+    },
+    "map": "worlds/gliese-12b/surface.webp",
+    "detailMap": "worlds/gliese-12b/detail.webp",
+    "terrain": {
+      "profile": "dunes",
+      "seed": 1212,
+      "groundColor": [
+        150,
+        150,
+        150
+      ],
+      "groundTint": "map",
+      "heightmap": "gliese-12b/heightmap.png"
+    },
+    "haze": [
+      0.3,
+      0.2,
+      0.12
+    ],
+    "atmosphere": {
+      "scale": 1.012,
+      "depth": 0.12,
+      "horizon": [
+        0.72,
+        0.52,
+        0.36
+      ],
+      "day": [
+        0.62,
+        0.48,
+        0.38
+      ],
+      "dusk": [
+        0.95,
+        0.5,
+        0.26
+      ]
+    },
+    "beacon": [
+      0.96,
+      0.76,
+      0.54
+    ],
+    "description": "A planet the size of Earth or Venus with a year of less than 13 days. It gets about 1.6 times the sunlight Earth does. Nobody knows yet whether it kept its air; this globe illustrates one dry case, with dune seas, bare highlands and white salt flats where water once stood.",
+    "facts": [
+      [
+        "Radius",
+        "0.93 Earths"
+      ],
+      [
+        "Mass",
+        "0.95 Earths"
+      ],
+      [
+        "Year",
+        "12.8 Earth days"
+      ],
+      [
+        "Equilibrium temperature",
+        "≈ 42 °C"
+      ],
+      [
+        "Discovered",
+        "2024, transit"
+      ],
+      [
+        "Surface map",
+        "Illustrative — no image exists"
+      ]
+    ],
+    "insight": "Two independent teams announced the planet in May 2024. Radial-velocity measurements in 2025 gave its mass, and its density points to a rocky world.",
+    "source": "https://science.nasa.gov/exoplanet-catalog/gliese-12-b/"
+  },
+  "l-98-59": {
+    "name": "L 98-59",
+    "type": "Red dwarf star",
+    "radius": 219493,
+    "gravitationalParameter": 38791846217,
+    "landable": false,
+    "clearance": 3000,
+    "absoluteMagnitude": 11.55,
+    "photosphere": [
+      1,
+      0.54,
+      0.165
+    ],
+    "activity": 0.2,
+    "beacon": [
+      1,
+      0.62,
+      0.44
+    ],
+    "sky": {
+      "rightAscension": 124.53286,
+      "declination": -68.31447,
+      "distanceLy": 34.64
+    },
+    "description": "A red dwarf in the southern constellation Volans, the Flying Fish, with a compact family of small planets.",
+    "facts": [
+      [
+        "Spectral type",
+        "M3 V red dwarf"
+      ],
+      [
+        "Surface temperature",
+        "≈ 3,140 °C"
+      ],
+      [
+        "Mass",
+        "29% of the Sun"
+      ],
+      [
+        "Known planets",
+        "5"
+      ],
+      [
+        "Distance from the Sun",
+        "34.6 light-years"
+      ]
+    ],
+    "insight": "A 2025 study confirmed a fifth planet here, orbiting in the habitable zone.",
+    "source": "https://arxiv.org/abs/2507.09343"
+  },
+  "l-98-59b": {
+    "name": "L 98-59 b",
+    "type": "Volcanic exoplanet",
+    "radius": 5333,
+    "gravitationalParameter": 183356,
+    "albedo": 0.3,
+    "host": "l-98-59",
+    "lockedTo": "l-98-59",
+    "orbit": {
+      "distanceAU": 0.0223,
+      "periodDays": 2.253114,
+      "longitudeDegrees": 70
+    },
+    "map": "worlds/l-98-59b/surface.webp",
+    "detailMap": "worlds/l-98-59b/detail.webp",
+    "terrain": {
+      "profile": "volcanic",
+      "seed": 9859,
+      "groundColor": [
+        150,
+        150,
+        150
+      ],
+      "groundTint": "map",
+      "heightmap": "l-98-59b/heightmap.png"
+    },
+    "haze": [
+      0.28,
+      0.24,
+      0.1
+    ],
+    "atmosphere": {
+      "scale": 1.009,
+      "depth": 0.05,
+      "horizon": [
+        0.66,
+        0.58,
+        0.34
+      ],
+      "day": [
+        0.5,
+        0.46,
+        0.3
+      ],
+      "dusk": [
+        0.9,
+        0.55,
+        0.25
+      ]
+    },
+    "beacon": [
+      0.98,
+      0.86,
+      0.45
+    ],
+    "description": "A world smaller than Earth that may be covered in volcanoes. The Webb telescope found hints of sulfur dioxide around it, which would need eruptions far stronger than those on Jupiter’s moon Io. The result still needs confirming; this globe illustrates a sulfur-coated volcanic surface.",
+    "facts": [
+      [
+        "Radius",
+        "0.84 Earths"
+      ],
+      [
+        "Mass",
+        "0.46 Earths"
+      ],
+      [
+        "Year",
+        "2.25 Earth days"
+      ],
+      [
+        "Equilibrium temperature",
+        "≈ 350 °C"
+      ],
+      [
+        "Discovered",
+        "2019, transit"
+      ],
+      [
+        "Surface map",
+        "Illustrative — no image exists"
+      ]
+    ],
+    "insight": "If the sulfur dioxide is real, the planet needs at least eight times as much volcanic heating per kilogram as Io, the most volcanic body in the Solar System.",
+    "source": "https://arxiv.org/abs/2501.18680"
+  },
+  "ltt-9779": {
+    "name": "LTT 9779",
+    "type": "Yellow dwarf star",
+    "radius": 660219,
+    "gravitationalParameter": 135366688818,
+    "landable": false,
+    "clearance": 8000,
+    "absoluteMagnitude": 5.26,
+    "photosphere": [
+      1,
+      0.82,
+      0.5
+    ],
+    "beacon": [
+      1,
+      0.87,
+      0.71
+    ],
+    "sky": {
+      "rightAscension": 358.66888,
+      "declination": -37.62822,
+      "distanceLy": 262.3
+    },
+    "description": "A Sun-like star in the constellation Sculptor, slightly smaller and cooler than the Sun.",
+    "facts": [
+      [
+        "Spectral type",
+        "G7 V yellow dwarf"
+      ],
+      [
+        "Surface temperature",
+        "≈ 5,170 °C"
+      ],
+      [
+        "Mass",
+        "1.02 Suns"
+      ],
+      [
+        "Distance from the Sun",
+        "262 light-years"
+      ]
+    ],
+    "insight": "Its planet sits in the “Neptune desert”, the zone close to a star where planets of Neptune’s size are almost never found.",
+    "source": "https://exoplanetarchive.ipac.caltech.edu/overview/LTT%209779%20b"
+  },
+  "ltt-9779b": {
+    "name": "LTT 9779 b",
+    "type": "Ultra-hot Neptune",
+    "radius": 30071,
+    "gravitationalParameter": 11686965,
+    "albedo": 0.5,
+    "landable": false,
+    "host": "ltt-9779",
+    "lockedTo": "ltt-9779",
+    "orbitStart": false,
+    "orbit": {
+      "distanceAU": 0.01679,
+      "periodDays": 0.792052,
+      "longitudeDegrees": 150
+    },
+    "map": "worlds/ltt-9779b/surface.webp",
+    "detailMap": "worlds/ltt-9779b/detail.webp",
+    "haze": [
+      0.4,
+      0.42,
+      0.46
+    ],
+    "atmosphere": {
+      "scale": 1.02,
+      "day": [
+        0.72,
+        0.8,
+        1
+      ],
+      "dusk": [
+        0.8,
+        0.5,
+        0.34
+      ],
+      "strength": 0.6
+    },
+    "beacon": [
+      0.95,
+      0.96,
+      1
+    ],
+    "description": "A mirror-like planet slightly bigger than Neptune, with a year of 19 hours. Its clouds, probably made of silicates and metals, reflect much of the light that hits them. Webb found the bright clouds gathered on one half of the day side and a darker half where the heat burns them off. The cloud patterns here are illustrative.",
+    "facts": [
+      [
+        "Radius",
+        "4.7 Earths"
+      ],
+      [
+        "Mass",
+        "29 Earths"
+      ],
+      [
+        "Year",
+        "19 hours"
+      ],
+      [
+        "Dayside reflectivity",
+        "≈ 50% overall, ≈ 79% in the cloudy half"
+      ],
+      [
+        "Discovered",
+        "2020, transit"
+      ],
+      [
+        "Cloud map",
+        "Illustrative — no image exists"
+      ]
+    ],
+    "insight": "By reflecting so much light, the bright clouds may help the planet keep the atmosphere that other Neptunes this close to a star have lost.",
+    "source": "https://arxiv.org/abs/2501.14016"
+  },
+  "kelt-9": {
+    "name": "KELT-9",
+    "type": "Blue-white star",
+    "radius": 1682203,
+    "gravitationalParameter": 307892860842,
+    "landable": false,
+    "clearance": 20000,
+    "absoluteMagnitude": 1.0,
+    "photosphere": [
+      0.78,
+      0.88,
+      1
+    ],
+    "beacon": [
+      0.84,
+      0.92,
+      1
+    ],
+    "sky": {
+      "rightAscension": 307.8599,
+      "declination": 39.93892,
+      "distanceLy": 666.8
+    },
+    "description": "A hot, fast-spinning star in Cygnus, more than twice the Sun’s mass and burning at nearly twice its surface temperature.",
+    "facts": [
+      [
+        "Spectral type",
+        "A blue-white star"
+      ],
+      [
+        "Surface temperature",
+        "≈ 9,000–9,900 °C"
+      ],
+      [
+        "Mass",
+        "2.3 Suns"
+      ],
+      [
+        "Radius",
+        "2.4 Suns"
+      ],
+      [
+        "Distance from the Sun",
+        "667 light-years"
+      ]
+    ],
+    "insight": "Much of its light is ultraviolet, which strips gas from the planet beside it.",
+    "source": "https://exoplanetarchive.ipac.caltech.edu/overview/KELT-9"
+  },
+  "kelt-9b": {
+    "name": "KELT-9 b",
+    "type": "Ultra-hot Jupiter",
+    "radius": 138254,
+    "gravitationalParameter": 364857240,
+    "albedo": 0.1,
+    "landable": false,
+    "host": "kelt-9",
+    "lockedTo": "kelt-9",
+    "orbitStart": false,
+    "orbit": {
+      "distanceAU": 0.03368,
+      "periodDays": 1.4811235,
+      "longitudeDegrees": 20
+    },
+    "map": "worlds/kelt-9b/surface.webp",
+    "detailMap": "worlds/kelt-9b/detail.webp",
+    "haze": [
+      0.5,
+      0.24,
+      0.16
+    ],
+    "atmosphere": {
+      "scale": 1.022,
+      "day": [
+        1,
+        0.6,
+        0.42
+      ],
+      "dusk": [
+        0.95,
+        0.3,
+        0.22
+      ],
+      "strength": 0.75
+    },
+    "beacon": [
+      1,
+      0.72,
+      0.5
+    ],
+    "description": "The hottest gas giant known. Its day side reaches about 4,300 °C, hotter than the surface of most stars. Molecules are torn apart there and iron and titanium float as vapor. The cloud patterns here are illustrative.",
+    "facts": [
+      [
+        "Radius",
+        "1.94 Jupiters"
+      ],
+      [
+        "Mass",
+        "2.9 Jupiters"
+      ],
+      [
+        "Year",
+        "1.5 Earth days"
+      ],
+      [
+        "Dayside temperature",
+        "≈ 4,300 °C"
+      ],
+      [
+        "Discovered",
+        "2017, transit"
+      ],
+      [
+        "Cloud map",
+        "Illustrative — no image exists"
+      ]
+    ],
+    "insight": "The planet travels almost over its star’s poles, at nearly a right angle to the star’s equator.",
+    "source": "https://exoplanetarchive.ipac.caltech.edu/overview/KELT-9"
+  },
   "r136a1": {
     "name": "R136a1",
     "type": "Wolf–Rayet star",
@@ -3017,5 +3519,50 @@
     ],
     "insight": "Reinhard Genzel and Andrea Ghez shared the 2020 Nobel Prize in Physics for tracking stars that orbit Sagittarius A* at thousands of kilometers per second, which proved a supermassive compact object sits there.",
     "source": "https://science.nasa.gov/universe/black-holes/"
+  },
+  "sombrero-core": {
+    "name": "Sombrero Black Hole",
+    "type": "Supermassive black hole",
+    "radius": 2953000000,
+    "gravitationalParameter": 132712440018000003072,
+    "landable": false,
+    "clearance": 5907000000,
+    "blackHole": true,
+    "accretionDisk": {
+      "inner": 8860000000,
+      "outer": 44299000000
+    },
+    "beacon": [
+      1,
+      0.74,
+      0.46
+    ],
+    "sky": {
+      "rightAscension": 189.99763,
+      "declination": -11.62309,
+      "distanceLy": 31100000,
+      "galaxy": "Sombrero Galaxy"
+    },
+    "description": "The giant black hole in the heart of the Sombrero Galaxy, about a billion times the mass of the Sun and more than 200 times as massive as the one in the Milky Way. Its radius here is the event horizon; the glowing disk is a simplified illustration.",
+    "facts": [
+      [
+        "Mass",
+        "≈ 1 billion Suns (a 2016 study gives 640 million)"
+      ],
+      [
+        "Event horizon diameter",
+        "≈ 5.9 billion km"
+      ],
+      [
+        "Distance from the Sun",
+        "31.1 million light-years"
+      ],
+      [
+        "Galaxy",
+        "Sombrero Galaxy (M104)"
+      ]
+    ],
+    "insight": "Its event horizon is about as wide as the orbit of Uranus.",
+    "source": "https://science.nasa.gov/asset/hubble/sombrero-galaxy"
   }
 }

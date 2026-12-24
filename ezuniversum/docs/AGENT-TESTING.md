@@ -74,11 +74,11 @@ Flight notes that matter for tests: thrust holds altitude within 5 km of the gro
 
 ## Start locations
 
-`iss` (docked at the ISS, default), plus one orbit start per `orbit` body in the catalog: `mercury`, `venus`, `earth`, `mars`, `ceres`, `jupiter`, `saturn`, `uranus`, `neptune`, `pluto`, `halley`, `proxima-b`, `trappist-1b`, `trappist-1e`, `trappist-1f`, `hd-189733b`, `lhs-1140b`, `k2-18b`, `barnard-b`, `toi-700d`, `kepler-186f`, `pegasi-51b`, `gj-1214b`, and three deep-space starts: `milky-way` (held at rest at the galaxy overview viewpoint, 140,000 light-years from the center, as after Go To Milky Way), `magellanic-cloud` (held at rest 40,000 light-years beyond the Large Magellanic Cloud, with the Milky Way behind it) and `sgr-a` (a tangential orbit around Sagittarius A* at twice the accretion disk's outer radius, about 2.5 AU). Planetary starts are tangential circular orbits at 3.1 radii on the side facing their star (Saturn: outside the rings). `EZ.starts` lists them live, in the launch picker's order. `k2-141b`, `cancri-55e`, `wasp-76b`, `gj-367b`, `wasp-39b` and `tres-2b` are the orbiting bodies with no orbit start (`orbitStart: false`): at 3.1 radii their star's pull overwhelms the planet's, so no stable start orbit exists there — reach them with Go To instead.
+`iss` (docked at the ISS, default), plus one orbit start per `orbit` body in the catalog: `mercury`, `venus`, `earth`, `mars`, `ceres`, `jupiter`, `saturn`, `uranus`, `neptune`, `pluto`, `halley`, `proxima-b`, `trappist-1b`, `trappist-1e`, `trappist-1f`, `hd-189733b`, `lhs-1140b`, `k2-18b`, `barnard-b`, `toi-700d`, `kepler-186f`, `pegasi-51b`, `gj-1214b`, `gliese-12b`, `l-98-59b`, and five deep-space starts: `milky-way` (held at rest at the galaxy overview viewpoint, 140,000 light-years from the center, as after Go To Milky Way), `magellanic-cloud` (held at rest 40,000 light-years beyond the Large Magellanic Cloud, with the Milky Way behind it), `sombrero-galaxy` (held at rest 72,000 light-years from the Sombrero Galaxy, 8° above its disk), `sombrero-core` (a tangential orbit around its black hole at twice the disk's outer radius, about 590 AU from the center) and `sgr-a` (a tangential orbit around Sagittarius A* at twice the accretion disk's outer radius, about 2.5 AU). Planetary starts are tangential circular orbits at 3.1 radii on the side facing their star (Saturn: outside the rings). `EZ.starts` lists them live, in the launch picker's order. `k2-141b`, `cancri-55e`, `wasp-76b`, `gj-367b`, `wasp-39b`, `tres-2b`, `ltt-9779b` and `kelt-9b` are the orbiting bodies with no orbit start (`orbitStart: false`): at 3.1 radii their star's pull overwhelms the planet's, so no stable start orbit exists there — reach them with Go To instead.
 
 ## Bodies
 
-Keys are the catalog keys in `dist/worlds.json`. Terrain bodies can be landed on and walked on; stars, giant planets and the black hole only hold the ship above their surface, clouds or event horizon. `EZ.bodies` lists keys, `EZ.destinations` adds `iss`, `milky-way` and `magellanic-cloud` (galaxy overview viewpoints, not bodies), and `EZ.bodyInfo(key)` returns live radius, distance, altitude, and surface flags for any body. Exoplanets list their host star in the Parent column.
+Keys are the catalog keys in `dist/worlds.json`. Terrain bodies can be landed on and walked on; stars, giant planets and the black holes only hold the ship above their surface, clouds or event horizon. `EZ.bodies` lists keys, `EZ.destinations` adds `iss`, `milky-way`, `magellanic-cloud` and `sombrero-galaxy` (galaxy overview viewpoints, not bodies), and `EZ.bodyInfo(key)` returns live radius, distance, altitude, and surface flags for any body. Exoplanets list their host star in the Parent column.
 
 `positionKm` and `bodyInfo().positionKm` are relative to the current world origin: Earth while in the solar system, otherwise the host star (or Sagittarius A*) of the system the ship is in. The origin moves when the ship stops in another system, or on a guided trip once the destination's star is the nearest one, so compare positions only within one system.
 
@@ -151,9 +151,18 @@ Keys are the catalog keys in `dist/worlds.json`. Terrain bodies can be landed on
 | wasp-39b | WASP-39 b | wasp-39 | - | no (cloud hold) |
 | tres-2 | TrES-2 | - | - | no (surface hold) |
 | tres-2b | TrES-2 b | tres-2 | - | no (cloud hold) |
+| gliese-12 | Gliese 12 | - | - | no (surface hold) |
+| gliese-12b | Gliese 12 b | gliese-12 | terrain, walkable | yes |
+| l-98-59 | L 98-59 | - | - | no (surface hold) |
+| l-98-59b | L 98-59 b | l-98-59 | terrain, walkable | yes |
+| ltt-9779 | LTT 9779 | - | - | no (surface hold) |
+| ltt-9779b | LTT 9779 b | ltt-9779 | - | no (cloud hold) |
+| kelt-9 | KELT-9 | - | - | no (surface hold) |
+| kelt-9b | KELT-9 b | kelt-9 | - | no (cloud hold) |
 | r136a1 | R136a1 | - | - | no (surface hold) |
 | woh-g64 | WOH G64 | - | - | no (surface hold) |
 | sgr-a | Sagittarius A* | - | - | no (event horizon hold) |
+| sombrero-core | Sombrero Black Hole | - | - | no (event horizon hold) |
 
 The ISS is destination `iss` only (not a body): `EZ.goTo('iss')` rendezvouses and holds 32 m outside Port 1, then `EZ.autoDock()` docks.
 
@@ -230,7 +239,7 @@ Installed only in test mode. All functions return `EZ.state()` (or a promise of 
 | Scenario | What it proves |
 | --- | --- |
 | `smoke` | Game loads and starts, canvas renders, Earth-orbit and ISS starts, F undock, X skip, no EZ-recorded errors. Saves `smoke-earth.png`, `smoke-iss.png`. |
-| `goto:<key>[,<key>...]` | Guided arrival at each body (or `iss`, `milky-way`, `magellanic-cloud`): arrival hold reached, cruise reset (1,000 km/h, 7 km/h for `iss`, 10¹¹c for the galaxies). Saves `goto-<key>.png` per body. |
+| `goto:<key>[,<key>...]` | Guided arrival at each body (or `iss`, `milky-way`, `magellanic-cloud`, `sombrero-galaxy`): arrival hold reached, cruise reset (1,000 km/h, 7 km/h for `iss`, 10¹¹c for the galaxies). Saves `goto-<key>.png` per body. |
 | `land:<key>` | Settle on the surface, step out with G, walk with W, sprint beats walking pace, jump, board with G, lift off with W. Earth uses dry-ground coordinates (37.4N, 122.1W). Saves `land-<key>.png`, `land-<key>-liftoff.png`. |
 | `expedition:<id>` | Full browser playthrough: start, guidance to each step's approach, manual descent/flyby with W, step-out and sprint-walk where required, completion flag. Saves start/final screenshots. |
 

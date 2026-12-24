@@ -679,9 +679,133 @@ const tres2b = (x, y, z) => bandedGas(x, y, z, {
   salt: 1261, bandCount: 11, turbulence: 1.5, contrast: 1, dark: [9, 7, 9], light: [27, 20, 22], accent: [44, 18, 14], hotColor: [92, 26, 14], nightFilter: [.8, .6, .6],
 });
 
+function gliese12b(x, y, z) {
+  const day = x;
+  const [wx, wy, wz] = warped(x, y, z, 1.5, .26, 1301);
+  const continents = fbm(wx * 1.3, wy * 1.3, wz * 1.3, 8, 1304);
+  const uplift = smoothstep(.02, .32, continents);
+  const ranges = ridged(wx * 3, wy * 3, wz * 3, 8, 1306) * uplift;
+  const basin = smoothstep(-.16, -.3, continents + .05 * fbm(x * 14, y * 14, z * 14, 4, 1308));
+  const [canyonX, canyonY, canyonZ] = warped(x, y, z, 5, .06, 1310);
+  const canyons = smoothstep(.74, .95, ridged(canyonX * 5, canyonY * 5, canyonZ * 5, 4, 1312)) * uplift;
+  const sand = (1 - uplift) * (1 - basin);
+  const bend = .5 * fbm(x * 2.5, y * 2.5, z * 2.5, 4, 1314);
+  const crests = .5 + .5 * Math.sin((y + bend * .22 + .05 * fbm(x * 9, y * 9, z * 9, 4, 1316)) * 210);
+  let height = continents * 3400 + ranges * 3600 - canyons * 1300;
+  height = lerp(height, -1050 + 18 * fbm(x * 30, y * 30, z * 30, 3, 1318), basin * .96);
+  height += sand * crests * 90;
+  height += craters(x, y, z, 11, .22, 1320).height * 1000 * (1 - basin) * (1 - .6 * sand);
+  height += fbm(x * 80, y * 80, z * 80, 4, 1328) * 110 * (1 - basin * .9);
+
+  let dunes = mix([196, 128, 74], [232, 178, 112], smoothstep(-.6, .7, fbm(x * 4, y * 4, z * 4, 6, 1330)));
+  dunes = mix(dunes, [164, 92, 54], (1 - crests) * .42);
+  const strata = .5 + .5 * Math.sin(height / 210 + 2.4 * fbm(x * 6, y * 6, z * 6, 4, 1332));
+  let rock = mix([124, 74, 54], [176, 116, 80], strata);
+  rock = mix(rock, [92, 68, 60], smoothstep(.25, .8, ranges) * .75);
+  rock = mix(rock, [80, 48, 40], canyons * .8);
+  const polygons = cellular(x * 85, y * 85, z * 85, 1334);
+  let salt = mix([240, 232, 216], [214, 198, 176], .5 + .5 * fbm(x * 12, y * 12, z * 12, 5, 1338));
+  salt = mix(salt, [184, 160, 138], smoothstep(.06, .01, polygons.gap) * .45);
+  const shoreRings = .5 + .5 * Math.sin((continents + .3) * 260);
+  salt = mix(salt, [206, 158, 122], smoothstep(-.34, -.24, continents) * shoreRings * .5);
+  let surface = mix(mix(dunes, rock, smoothstep(.15, .7, uplift)), salt, basin);
+  const frost = smoothstep(-.25, -.8, day + .2 * fbm(x * 3, y * 3, z * 3, 5, 1340)) * smoothstep(-.3, .4, fbm(x * 8, y * 8, z * 8, 5, 1342) + uplift * .4);
+  surface = mix(surface, [222, 224, 228], frost * .55);
+  surface = scale(surface, .86 + .28 * (.5 + .5 * fbm(x * 60, y * 60, z * 60, 4, 1344)));
+  const [, cy, cz] = aroundAxis(x, y, z, 1, 0, 0, 1.3 * (1 - day));
+  const dustStorm = smoothstep(.3, .75, fbm(x * 3, cy * 3, cz * 3, 7, 1346)) * smoothstep(-.1, .6, day);
+  return [...mix(surface, [226, 176, 122], dustStorm * .4), height];
+}
+
+function l9859b(x, y, z) {
+  const day = x;
+  const [wx, wy, wz] = warped(x, y, z, 1.8, .2, 1401);
+  const broad = fbm(wx * 1.4, wy * 1.4, wz * 1.4, 7, 1404);
+  const plains = fbm(wx * 3.6, wy * 3.6, wz * 3.6, 7, 1406);
+  let height = broad * 1500 + plains * 320;
+  let surface = mix([206, 180, 92], [238, 220, 150], smoothstep(-.6, .6, plains + .4 * fbm(x * 11, y * 11, z * 11, 5, 1408)));
+  surface = mix(surface, [242, 238, 222], smoothstep(.12, .5, fbm(wx * 2.6, wy * 2.6, wz * 2.6, 6, 1410)) * .8);
+  surface = mix(surface, [188, 124, 62], smoothstep(.1, .55, fbm(wx * 2.1, wy * 2.1, wz * 2.1, 6, 1412)) * .7);
+  surface = mix(surface, [150, 158, 96], smoothstep(.22, .55, fbm(x * 5, y * 5, z * 5, 6, 1414)) * .45);
+  surface = mix(surface, [128, 66, 44], smoothstep(.55, .95, Math.abs(y) + .16 * fbm(x * 4, y * 4, z * 4, 5, 1416)) * .55);
+
+  for (const [frequency, salt, share] of [[3.1, 1420, .42], [7.5, 1430, .34]]) {
+    const vent = cellular(wx * frequency, wy * frequency, wz * frequency, salt);
+    if (vent.id > share) continue;
+    const { nearest } = vent;
+    const vigor = 1 - vent.id / share;
+    const ragged = nearest + .1 * fbm(x * frequency * 5, y * frequency * 5, z * frequency * 5, 5, salt + 5);
+    const halo = Math.exp(-(((ragged - .4) / .07) ** 2)) * vigor;
+    const apron = smoothstep(.36, .12, ragged);
+    const flow = smoothstep(.27, .2, ragged + .09 * fbm(x * frequency * 11, y * frequency * 11, z * frequency * 11, 5, salt + 6));
+    const caldera = smoothstep(.1, .075, nearest);
+    const lake = smoothstep(.062, .045, nearest + .012 * fbm(x * 60, y * 60, z * 60, 3, salt + 7));
+    surface = mix(surface, [190, 74, 40], halo * .75);
+    surface = mix(surface, [244, 230, 176], apron * .35);
+    surface = mix(surface, [58, 46, 40], flow * .86);
+    surface = mix(surface, [34, 26, 26], caldera * .9);
+    surface = mix(surface, mix([255, 112, 26], [255, 206, 98], vigor), lake * smoothstep(.2, .5, vigor));
+    height += (apron * 2100 - caldera * 1500) * 3.1 / frequency;
+  }
+  const mountains = smoothstep(.3, .62, fbm(x * 2.7, y * 2.7, z * 2.7, 3, 1440));
+  const peaks = ridged(wx * 6, wy * 6, wz * 6, 7, 1442) * mountains;
+  height += peaks * 5200;
+  surface = mix(surface, [142, 116, 84], smoothstep(.15, .6, peaks) * .65);
+  const fissures = smoothstep(.86, .98, ridged(wx * 7, wy * 7, wz * 7, 4, 1444)) * smoothstep(-.1, .3, plains);
+  height -= fissures * 180;
+  surface = mix(surface, [70, 44, 34], fissures * .7);
+  surface = mix(surface, [240, 240, 236], smoothstep(-.15, -.75, day + .2 * plains) * .5);
+  height += fbm(x * 85, y * 85, z * 85, 4, 1446) * 100;
+  return [...scale(surface, .87 + .26 * (.5 + .5 * fbm(x * 58, y * 58, z * 58, 4, 1448))), height];
+}
+
+function ltt9779b(x, y, z) {
+  const day = x;
+  const flowX = fbm(x * 2.2, y * 6, z * 2.2, 5, 1501);
+  const flowY = fbm(x * 2.2 + 3.7, y * 6 + 2.1, z * 2.2, 5, 1503);
+  const zonal = Math.sin(y * 9 + 1.8 * flowY);
+  const streaks = fbm(x * 2.6 + flowX, y * 17 + 2.6 * flowY, z * 2.6 + flowX, 7, 1505);
+  const fine = fbm(x * 9 + flowX, y * 38 + 4 * flowY, z * 9 + flowX, 5, 1507);
+  const billows = fbm(x * 7 + 1.4 * flowX, y * 13 + 1.4 * flowY, z * 7, 7, 1509);
+
+  let gas = mix([46, 50, 72], [104, 100, 116], smoothstep(-.9, .9, zonal * .6 + streaks));
+  const [hot] = aroundAxis(x, y, z, 0, 1, 0, -.6);
+  gas = mix(gas, [170, 104, 72], smoothstep(.35, 1, hot) * (.55 + .3 * streaks));
+  const morning = z + .5 * day + .24 * zonal + .5 * streaks;
+  const deck = smoothstep(-.1, .5, morning) * smoothstep(-.75, -.1, day + .3 * streaks);
+  const thickness = smoothstep(-.55, .35, billows + .35 * zonal + (deck - .5) * 1.1);
+  let cloud = mix([186, 194, 212], [250, 250, 252], smoothstep(-.4, .5, billows + .4 * fine));
+  cloud = mix(cloud, [226, 214, 196], smoothstep(.1, .7, streaks) * .4);
+  gas = mix(gas, cloud, clamp01(deck * thickness + .16 * smoothstep(.2, .7, streaks)));
+  gas = mix(gas, tint(gas, [.6, .62, .78]), smoothstep(.05, -.6, day) * .7);
+  gas = scale(gas, 1 - .2 * smoothstep(.75, .98, Math.abs(y)));
+  return [...scale(gas, .97 + .06 * fine), 0];
+}
+
+function kelt9b(x, y, z) {
+  const day = x;
+  const [hot] = aroundAxis(x, y, z, 0, 1, 0, -.3);
+  const flowX = fbm(x * 2, y * 5, z * 2, 5, 1601);
+  const flowY = fbm(x * 2 + 4.4, y * 5 + 1.2, z * 2, 5, 1603);
+  const plume = fbm(x * 3 + flowX, y * 4.5 + flowY, z * 3 + flowX, 7, 1605);
+  const streaks = fbm(x * 2.4 + flowX, y * 16 + 2.6 * flowY, z * 2.4 + flowX, 7, 1607);
+  const fine = fbm(x * 10 + flowX, y * 36 + 4 * flowY, z * 10 + flowX, 5, 1609);
+  const zonal = Math.sin(y * 10 + 1.7 * flowY);
+  const heat = clamp01(.5 + .55 * hot + .16 * plume + .07 * zonal);
+  let gas = mix([64, 14, 22], [176, 40, 26], smoothstep(.08, .4, heat));
+  gas = mix(gas, [232, 92, 34], smoothstep(.34, .68, heat));
+  gas = mix(gas, [255, 168, 78], smoothstep(.68, .96, heat));
+  gas = mix(gas, [255, 232, 188], smoothstep(.93, 1.04, heat + .12 * plume) * .85);
+  gas = mix(gas, scale(gas, .62), smoothstep(.0, .65, streaks + .35 * zonal) * (.7 - .2 * smoothstep(.6, 1, heat)));
+  gas = mix(gas, [255, 214, 158], smoothstep(.25, .75, plume + .4 * fine) * smoothstep(.1, .6, day) * .35);
+  gas = mix(gas, [112, 34, 58], smoothstep(-.1, .5, fine + streaks) * smoothstep(.05, -.5, day) * .5);
+  return [...scale(gas, .96 + .08 * fine), 0];
+}
+
 const painters = { 'proxima-b': proximaB, 'trappist-1e': trappist1e, 'trappist-1f': trappist1f, 'hd-189733b': hd189733b, 'k2-141b': k2141b, 'lhs-1140b': lhs1140b, 'k2-18b': k218b, 'cancri-55e': cancri55e, 'wasp-76b': wasp76b,
   'barnard-b': barnardB, 'gj-367b': gj367b, 'trappist-1b': trappist1b, 'toi-700d': toi700d, 'kepler-186f': kepler186f,
   'pegasi-51b': pegasi51b, 'gj-1214b': gj1214b, 'wasp-39b': wasp39b, 'tres-2b': tres2b,
+  'gliese-12b': gliese12b, 'l-98-59b': l9859b, 'ltt-9779b': ltt9779b, 'kelt-9b': kelt9b,
 };
 
 function paintRows({ key, kind, width, height, rowStart, rowEnd, elevationOffset }) {

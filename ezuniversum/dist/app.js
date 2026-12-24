@@ -1,6 +1,6 @@
 import { worlds, mapFile } from './world-catalog.js';
 import { Euler, Quaternion, Vector3 } from './vendor/three.module.min.js';
-import { autoCruiseTarget, bodies, createFlight, galacticNorth, gravityAt, inHomeSystem, largeMagellanicCloud, lightSource, MAX_CRUISE_SPEED, MAX_GUIDED_TURN_RATE, nearestBodyAt, orbitStartKeys, QUINTIC_PEAK_RATE, recenterOn, RENDEZVOUS_TURN_SPAN, SPEED_OF_LIGHT, stepAutoCruise, systemAt } from './flight.js';
+import { autoCruiseTarget, bodies, createFlight, galacticNorth, gravityAt, inHomeSystem, largeMagellanicCloud, lightSource, MAX_CRUISE_SPEED, MAX_GUIDED_TURN_RATE, nearestBodyAt, orbitStartKeys, QUINTIC_PEAK_RATE, recenterOn, RENDEZVOUS_TURN_SPAN, sombreroGalaxy, SPEED_OF_LIGHT, stepAutoCruise, systemAt } from './flight.js';
 import { ASTRONOMICAL_UNIT, LIGHT_YEAR } from './ephemeris.js';
 import { createDocking, stationDestination } from './docking.js';
 import { loadEarthTerrain } from './earth-terrain.js';
@@ -108,14 +108,19 @@ const climbTerrainAllowanceKm = .008;
 const maximumClimbSlope = 1.5;
 const milkyWayViewTilt = 35 * Math.PI / 180;
 const magellanicViewTilt = 42 * Math.PI / 180;
+const sombreroViewElevation = 8 * Math.PI / 180;
 const galaxyDestinations = {
   'milky-way': {
-    name: 'Milky Way', type: 'Galaxy overview', position: bodies['sgr-a'].position, anchor: 'sgr-a',
+    name: 'Milky Way', type: 'Galaxy overview', position: bodies['sgr-a'].position, north: galacticNorth, anchor: 'sgr-a',
     status: 'Viewing the Milky Way from 140,000 light-years', viewDistanceLy: 140000,
   },
   'magellanic-cloud': {
-    name: 'Large Magellanic Cloud', type: 'Neighbor galaxy', position: largeMagellanicCloud.position, anchor: 'r136a1',
+    name: 'Large Magellanic Cloud', type: 'Neighbor galaxy', position: largeMagellanicCloud.position, north: galacticNorth, anchor: 'r136a1',
     status: 'Viewing the Large Magellanic Cloud from 40,000 light-years', viewDistanceLy: 40000,
+  },
+  'sombrero-galaxy': {
+    name: 'Sombrero Galaxy', type: 'Distant galaxy', position: sombreroGalaxy.position, north: sombreroGalaxy.north, anchor: 'sombrero-core',
+    status: 'Viewing the Sombrero Galaxy from 72,000 light-years', viewDistanceLy: 72000,
   },
 };
 const galaxyViews = new Set(Object.values(galaxyDestinations));
@@ -145,6 +150,9 @@ function galaxyViewpointPosition(key) {
   if (key === 'milky-way') {
     galaxyTowardSun.projectOnPlane(galacticNorth).normalize();
     galaxyViewpoint.copy(galacticNorth).multiplyScalar(Math.cos(milkyWayViewTilt)).addScaledVector(galaxyTowardSun, Math.sin(milkyWayViewTilt));
+  } else if (key === 'sombrero-galaxy') {
+    galaxyTowardSun.projectOnPlane(sombreroGalaxy.north).normalize();
+    galaxyViewpoint.copy(sombreroGalaxy.north).multiplyScalar(Math.sin(sombreroViewElevation)).addScaledVector(galaxyTowardSun, Math.cos(sombreroViewElevation));
   } else {
     const besideMilkyWay = viewDirection.crossVectors(galacticNorth, galaxyTowardSun).normalize();
     galaxyViewpoint.copy(galaxyTowardSun).normalize().multiplyScalar(-Math.cos(magellanicViewTilt)).addScaledVector(besideMilkyWay, Math.sin(magellanicViewTilt));
@@ -348,7 +356,7 @@ function systemHeading(systemKey) {
   if (systemKey === 'sun') return ['Solar System', ''];
   const world = worlds[systemKey];
   const distance = formatter.format(world.sky.distanceLy) + ' ly';
-  return [world.blackHole ? 'Galactic center' : world.sky.galaxy ? world.name + ' · ' + world.sky.galaxy : world.name + ' system', distance];
+  return [world.blackHole ? world.sky.galaxy ? 'Center of the ' + world.sky.galaxy : 'Galactic center' : world.sky.galaxy ? world.name + ' · ' + world.sky.galaxy : world.name + ' system', distance];
 }
 
 function moonCountLabel(count) {
@@ -679,7 +687,7 @@ async function beginCourse(key, expeditionStep = null) {
     : galaxyDestinations[key] ? galaxyViewpointPosition(key) : null;
   viewDirection.subVectors(rendezvous?.position ?? approach ?? body.position, flight.position).normalize();
   if (!viewDirection.lengthSq()) viewDirection.set(0, 0, -1).applyQuaternion(orientation);
-  viewMatrix.lookAt(origin, viewDirection, galaxyViews.has(body) ? galacticNorth : worldUp);
+  viewMatrix.lookAt(origin, viewDirection, galaxyViews.has(body) ? body.north : worldUp);
   goal.setFromRotationMatrix(viewMatrix);
   departureStart.copy(orientation);
   guidedGoalValid = false;
@@ -1093,7 +1101,7 @@ function resetFlight() {
   setView(true);
   selectTarget(atGalaxy ? startingSite : startBody);
   viewDirection.subVectors(startTarget.position, flight.position).normalize();
-  viewMatrix.lookAt(origin, viewDirection, atGalaxy ? galacticNorth : worldUp);
+  viewMatrix.lookAt(origin, viewDirection, atGalaxy ? atGalaxy.north : worldUp);
   goal.setFromRotationMatrix(viewMatrix);
   orientation.copy(goal);
   docking.reset(atStation ? stationOrbit : null, orientation);
@@ -1562,7 +1570,8 @@ function updateFlight(seconds) {
     showCruiseSpeed();
   }
   if (wasGuided && !flight.contactBody) {
-    const up = galaxyViews.has(flight.destination ?? flight.viewingBody) ? galacticNorth : worldUp;
+    const heading = flight.destination ?? flight.viewingBody;
+    const up = galaxyViews.has(heading) ? heading.north : worldUp;
     if (flight.destination && flight.viewTurn) setTurningGoal(flight.viewTurn, up);
     else {
       viewMatrix.lookAt(origin, flight.heading, up);
@@ -1997,7 +2006,9 @@ export const launchSites = [
   })),
   { key: 'milky-way', label: 'Milky Way overview', group: 'Deep space' },
   { key: 'magellanic-cloud', label: 'Large Magellanic Cloud overview', group: 'Deep space' },
+  { key: 'sombrero-galaxy', label: 'Sombrero Galaxy overview', group: 'Deep space' },
   { key: 'sgr-a', label: 'Sagittarius A* · black hole', group: 'Deep space' },
+  { key: 'sombrero-core', label: 'Sombrero Galaxy · black hole', group: 'Deep space' },
 ];
 export { setBodyIcon };
 export const prepareStation = scene.loadStation;
