@@ -22,6 +22,7 @@ The simulation uses Newtonian gravity, with a pseudo-relativistic pull and ray-t
 
 `dist` is a complete static site. Publish `ezuniversum/dist` with no build command and no install step. It needs no server code, environment variables, or database: expedition progress stays in the player's browser. All paths are relative, so it also works under a sub-path such as `/EzUniversum/`.
 
+- **Cloudflare Workers:** connect the repository and keep the default deploy command, `npx wrangler deploy`. `wrangler.jsonc` in the repository root points to `ezuniversum/dist`; its `name` must match the Worker's name in the dashboard.
 - **Netlify and Cloudflare Pages:** set the publish directory to `ezuniversum/dist`. `dist/_headers` sets the cache headers.
 - **Vercel:** set the root directory to `ezuniversum`. `vercel.json` points to `dist`.
 - **Other hosts:** serve HTML, JavaScript, CSS, and JSON with `Cache-Control: max-age=0, must-revalidate`. File names carry no version, so a longer lifetime can mix old and new modules after an update.
