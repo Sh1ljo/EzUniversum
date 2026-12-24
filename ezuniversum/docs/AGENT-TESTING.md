@@ -70,6 +70,8 @@ The same controls real players use. In test mode prefer `EZ.hold()` / `EZ.key()`
 | I | Encyclopedia panel |
 | On-screen Go To / Expeditions / Controls buttons | Destination picker, expedition panel, help dialog |
 
+Touch devices get on-screen buttons instead (`#touch-thrust`, `#touch-reverse`, `#touch-roll-left`, `#touch-roll-right`, `#touch-slower`, `#touch-faster`, `#touch-step-out`, `#touch-board`, `#touch-sprint`, `#touch-jump`). To test them, emulate a mobile device with touch before loading the page and send real touch events. HUD hints then name the buttons rather than the keys, so match on state, not on hint text.
+
 Flight notes that matter for tests: thrust holds altitude within 5 km of the ground on landable bodies; to land, point the nose at least 20° down and hold W, or release thrust and let gravity take you down. After touchdown, release thrust, then hold W to lift off. Guided trips take 1.4–10 s of simulation travel time plus up to about 3.8 s for the initial turn and up to about 4.6 s for a sunlit swing (Go To Milky Way and Go To Large Magellanic Cloud travel for 14 s), and reset cruise speed to 1,000 km/h on arrival (7 km/h at the ISS). Full details: [Flight guide](DOCUMENTATION.md).
 
 ## Start locations

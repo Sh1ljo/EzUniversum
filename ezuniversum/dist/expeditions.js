@@ -2,6 +2,15 @@ import { Vector3 } from './vendor/three.module.min.js';
 import { bodies } from './flight.js';
 
 const radians = Math.PI / 180;
+const pleasantSunHeights = [25 * radians, 50 * radians];
+const chosenSunHeight = 38 * radians;
+const darkSunHeight = 10 * radians;
+const unseenTurnRadii = 500;
+const finalDescentKm = 10;
+
+function clampToUnit(value) {
+  return Math.max(-1, Math.min(1, value));
+}
 
 export const expeditions = [
   {
@@ -18,7 +27,7 @@ export const expeditions = [
       },
       {
         kind: 'walk', body: 'moon', meters: 60,
-        task: 'Press G to step out, then walk 60 m.',
+        task: 'Step out, then walk 60 m.',
         history: 'Armstrong walked about 60 m east to Little West crater, the farthest anyone went from Eagle during the moonwalk.',
       },
     ],
@@ -80,7 +89,7 @@ export const expeditions = [
       },
       {
         kind: 'walk', body: 'mars', meters: 4.5,
-        task: 'Press G to step out, then move 4.5 m.',
+        task: 'Step out, then move 4.5 m.',
         history: 'On August 22, 2012, Curiosity’s first drive took it 4.5 m forward before it turned and backed up.',
       },
     ],
@@ -128,7 +137,7 @@ export const expeditions = [
       {
         kind: 'flyby', body: 'mars', site: 'Ares Vallis', latitude: 19.13, longitude: 326.78, rangeKm: 300, altitudeKm: 125,
         task: 'Descend to 125 km altitude or lower within 300 km of Ares Vallis.',
-        history: 'Pathfinder entered the atmosphere from a hyperbolic trajectory at 6.1 km/s. A heat shield and supersonic parachute slowed it to 68 metres per second before the airbags inflated.',
+        history: 'Pathfinder entered the atmosphere from a hyperbolic trajectory at about 7.3 km/s. A heat shield and supersonic parachute slowed it to 68 metres per second before the airbags inflated.',
       },
       {
         kind: 'land', body: 'mars', site: 'Pathfinder landing site', latitude: 19.13, longitude: 326.78, rangeKm: 10,
@@ -137,7 +146,7 @@ export const expeditions = [
       },
       {
         kind: 'walk', body: 'mars', meters: 8,
-        task: 'Press G to step out, then move 8 m.',
+        task: 'Step out, then move 8 m.',
         history: 'Sojourner rolled off its ramp on July 5, 1997, the first wheeled vehicle to drive on another planet.',
       },
     ],
@@ -146,7 +155,7 @@ export const expeditions = [
     id: 'cassini-enceladus',
     name: 'Cassini at Enceladus',
     date: 'October 2015',
-    summary: 'NASA’s Cassini orbiter found a plume of water erupting from Enceladus’s south pole. Its final close pass dove straight through the plume to sample the ocean spray.',
+    summary: 'NASA’s Cassini orbiter found a plume of water erupting from Enceladus’s south pole. Its deepest dive through the plume, in October 2015, sampled the ocean spray.',
     finale: 'Cassini complete. Enceladus plume dive, October 28, 2015.',
     steps: [
       {
@@ -180,6 +189,10 @@ export const expeditions = [
 export function createExpeditionTracker(flight, terrains) {
   const offset = new Vector3();
   const site = new Vector3();
+  const sunward = new Vector3();
+  const pole = new Vector3();
+  const siteAcrossPole = new Vector3();
+  const sunAcrossPole = new Vector3();
   const siteProgress = { distanceKm: 0, altitudeKm: 0 };
   let expedition = null;
   let stepIndex = 0;
@@ -190,6 +203,41 @@ export function createExpeditionTracker(flight, terrains) {
     const longitude = step.longitude * radians;
     return result.set(Math.cos(latitude) * Math.cos(longitude), Math.sin(latitude), -Math.cos(latitude) * Math.sin(longitude))
       .applyQuaternion(terrains.get(bodies[step.body]).rotation);
+  }
+
+  function siteStep() {
+    if (!expedition) return null;
+    for (let index = Math.min(stepIndex, expedition.steps.length - 1); index >= 0; index--) {
+      if (expedition.steps[index].kind !== 'walk') return expedition.steps[index];
+    }
+    return null;
+  }
+
+  function sunHeight(step) {
+    sunward.subVectors(bodies.sun.position, bodies[step.body].position).normalize();
+    return Math.asin(clampToUnit(siteDirection(step, site).dot(sunward)));
+  }
+
+  function isDark(step) {
+    return sunHeight(step) < darkSunHeight;
+  }
+
+  function turnSiteIntoDaylight(step, viewer) {
+    const body = bodies[step.body];
+    const terrain = terrains.get(body);
+    if (!terrain.spins || viewer.distanceTo(body.position) < unseenTurnRadii * body.radius) return false;
+    const height = sunHeight(step);
+    if (height >= pleasantSunHeights[0] && height <= pleasantSunHeights[1]) return false;
+    pole.set(0, 1, 0).applyQuaternion(terrain.rotation);
+    siteAcrossPole.copy(site).projectOnPlane(pole);
+    sunAcrossPole.copy(sunward).projectOnPlane(pole);
+    const daySwing = siteAcrossPole.length() * sunAcrossPole.length();
+    if (daySwing < 1e-6) return false;
+    const steadyHeight = site.dot(pole) * sunward.dot(pole);
+    const hourAngle = Math.acos(clampToUnit((Math.sin(chosenSunHeight) - steadyHeight) / daySwing));
+    const towardNoon = Math.atan2(siteAcrossPole.cross(sunAcrossPole).dot(pole), site.dot(sunward) - steadyHeight);
+    terrain.rotateAboutPole(towardNoon - (towardNoon < 0 ? -hourAngle : hourAngle));
+    return true;
   }
 
   function approachPosition(step, result) {
@@ -215,6 +263,12 @@ export function createExpeditionTracker(flight, terrains) {
     siteProgress.distanceKm = surfaceDistance(step, flight.position);
     siteProgress.altitudeKm = altitudeAboveTerrain(body);
     return siteProgress;
+  }
+
+  function aboveLandingZone(step) {
+    if (step.kind !== 'land') return false;
+    const { distanceKm, altitudeKm } = measureSite(step);
+    return distanceKm <= step.rangeKm && altitudeKm <= finalDescentKm;
   }
 
   function altitudeAboveTerrain(body) {
@@ -263,8 +317,9 @@ export function createExpeditionTracker(flight, terrains) {
     get expedition() { return expedition; },
     get stepIndex() { return stepIndex; },
     get step() { return expedition?.steps[stepIndex] ?? null; },
+    get siteStep() { return siteStep(); },
     get complete() { return !!expedition && stepIndex === expedition.steps.length; },
     get walkedMeters() { return walkedMeters; },
-    start, stop, update, siteDirection, approachPosition, approachOffset, surfaceDistance, measureSite,
+    start, stop, update, sunHeight, isDark, turnSiteIntoDaylight, siteDirection, approachPosition, approachOffset, surfaceDistance, measureSite, aboveLandingZone,
   };
 }

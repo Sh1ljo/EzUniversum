@@ -478,6 +478,7 @@ export const terrainFragment = `${fragmentHeader}
   uniform sampler2D dayMap;
   uniform sampler2D groundMap;
   uniform vec3 lightDirection;
+  uniform float nightFill;
   uniform vec3 haze;
   uniform mat3 terrainBasis;
   uniform vec3 grainOrigin;
@@ -598,6 +599,8 @@ export const terrainFragment = `${fragmentHeader}
       cloudShade = 1.0 - 0.45 * smoothstep(0.2, 0.92, textureGrad(clouds, shadowUV, uvDx, uvDy).b);
     #endif
     vec3 color = vec3(0.0);
+    vec3 nightGround = albedo.rgb;
+    vec3 nightNormal = n;
 
     if (land > 0.0) {
       vec3 layered = coarseSlope;
@@ -662,6 +665,8 @@ export const terrainFragment = `${fragmentHeader}
 
       vec3 sunlight = sunTint * (1.05 * pow(max(dot(surface, lightDirection), 0.0), 0.8) * sunUp * cloudShade);
       color = ground * (sunlight + skyFill * (0.6 + 0.4 * dot(surface, n)));
+      nightGround = ground;
+      nightNormal = surface;
       #ifdef EARTH
         if (sunHeight < 0.10 && altitudeKm > 8.0) {
           vec3 lights = max(textureGrad(nightMap, uv, uvDx, uvDy).rgb - vec3(0.012, 0.018, 0.036), 0.0);
@@ -730,9 +735,18 @@ export const terrainFragment = `${fragmentHeader}
     #ifdef AIR
       float column = columnToViewer(toViewer, n, surfaceHeight);
       color = color * exp(-airDepth * column) + airLight(column, sunHeight, -dot(v, lightDirection));
+      float clarity = pow(dot(exp(-airDepth * column), vec3(0.3, 0.5, 0.2)), 1.5);
+      nightGround = mix(albedo.rgb, nightGround, clarity);
+      nightNormal = mix(n, nightNormal, clarity);
     #else
       color += haze * (pow(1.0 - max(dot(n, v), 0.0), 3.0) * smoothstep(-0.2, 0.4, sunHeight));
     #endif
+    if (nightFill > 0.0) {
+      vec3 raking = normalize(lightDirection + n * (0.6 - sunHeight));
+      float relief = 0.15 + 0.85 * max(dot(normalize(nightNormal), raking), 0.0);
+      nightGround = mix(vec3(dot(nightGround, vec3(0.299, 0.587, 0.114))), nightGround, 0.6) * vec3(0.82, 0.96, 1.12);
+      color += nightGround * (nightFill * relief * (1.0 - smoothstep(-0.05, 0.20, sunHeight)));
+    }
     color *= contactShade();
     pixel = vec4(encoded(color), 1.0);
   }

@@ -3,13 +3,14 @@ import { Euler, Quaternion, Vector3 } from './vendor/three.module.min.js';
 import { autoCruiseTarget, bodies, createFlight, galacticNorth, gravityAt, inHomeSystem, largeMagellanicCloud, lightSource, MAX_CRUISE_SPEED, MAX_GUIDED_TURN_RATE, nearestBodyAt, orbitStartKeys, QUINTIC_PEAK_RATE, recenterOn, RENDEZVOUS_TURN_SPAN, sombreroGalaxy, SPEED_OF_LIGHT, stepAutoCruise, systemAt } from './flight.js';
 import { ASTRONOMICAL_UNIT, LIGHT_YEAR } from './ephemeris.js';
 import { createDocking, stationDestination } from './docking.js';
-import { loadEarthTerrain } from './earth-terrain.js';
-import { encyclopedia, ENCYCLOPEDIA_ORDER } from './encyclopedia.js';
+import { encyclopedia, ENCYCLOPEDIA_ORDER, nameInSentence } from './encyclopedia.js';
+import { bestNameMatch, normalizeSearchText } from './text-search.js';
 import { createScene } from './scene.js';
 import { rollHeading, steerByDrag } from './steering.js';
-import { loadSurfaceTerrains } from './rocky-terrain.js';
+import { loadTerrains } from './rocky-terrain.js';
 import { createSurfaceWalk } from './surface-walk.js';
 import { createExpeditionTracker, expeditions } from './expeditions.js';
+import { createInputMode, createTouchPad, gameKey } from './controls.js';
 import { Matrix4 } from './vendor/three.module.min.js';
 
 const byId = (id) => document.getElementById(id);
@@ -85,10 +86,24 @@ const bodyLightTime = byId('body-light-time');
 const bodyMissions = byId('body-missions');
 const bodyMissionList = byId('body-mission-list');
 const guideBody = byId('guide-body');
+const guideFly = byId('guide-fly');
 const bodyName = byId('body-name');
 const tabButtons = [...document.querySelectorAll('[data-tab]')];
 const cameraToggle = byId('camera-toggle');
 const dialog = byId('dialog');
+const bottomHud = byId('bottom-hud');
+const touchPad = byId('touch-pad');
+const touchThrust = byId('touch-thrust');
+const touchReverse = byId('touch-reverse');
+const touchStepOut = byId('touch-step-out');
+const touchBoard = byId('touch-board');
+const touchSprint = byId('touch-sprint');
+const touchJump = byId('touch-jump');
+const touchFlightButtons = [...touchPad.querySelectorAll('[data-flight]')];
+const markerPlates = [expeditionHud, dockingHud, bottomHud].map(element => ({ element, left: 0, right: 0, top: 0, bottom: 0 }));
+const markerHalfWidths = new Map();
+const markerInset = 8;
+const markerPlateGap = 24;
 const formatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 const gravityFormatter = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 });
 const rangeFormatter = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 3 });
@@ -101,6 +116,7 @@ const galaxyDeparture = { duration: 14 };
 const lightYearPerSecond = LIGHT_YEAR * 3600;
 const wheelSpeedRate = .00024;
 const superluminalWheelSpeedRate = .0006;
+const touchSpeedStep = 100;
 const initialClimbSlope = .22;
 const climbTerrainSamples = 12;
 const climbSampleSpacingKm = .025;
@@ -194,12 +210,11 @@ function destinationButton(key) {
 
 const destinations = [...ENCYCLOPEDIA_ORDER.flatMap(key => key === 'earth' ? [key, 'iss'] : [key]), ...Object.keys(galaxyDestinations)].map(destinationButton);
 searchPanel.querySelector('.search-results').replaceChildren(...destinations);
-const earthTerrain = await loadEarthTerrain();
-const terrains = await loadSurfaceTerrains(earthTerrain);
+const terrains = await loadTerrains();
 const terrainEntries = Array.from(terrains);
 const terrainPosition = new Vector3();
 const flight = createFlight(terrains);
-let walk = createSurfaceWalk(earthTerrain, bodies.earth.radius);
+let walk = createSurfaceWalk(terrains.get(bodies.earth), bodies.earth.radius);
 const docking = createDocking(flight);
 const expeditionProgress = createExpeditionTracker(flight, terrains);
 const expeditionStorageKey = 'ezuniversum.expeditions.completed';
@@ -236,6 +251,14 @@ const wheelUnits = { [WheelEvent.DOM_DELTA_LINE]: 33, [WheelEvent.DOM_DELTA_PAGE
 const heldThrustKeys = new Set();
 let sprintHeld = false;
 const heldRollKeys = new Set();
+const thrustKeysAwaitingFlight = new Set();
+const pressedKeyCodes = new Set();
+let sprintToggled = false;
+const inputMode = createInputMode(byId('sim'), () => {
+  refreshExpedition();
+  refreshCourse();
+});
+const touchPadHolds = createTouchPad(touchPad, { press: pressTouchHold, release: releaseTouchHold, tap: tapTouchButton });
 const rollRate = 1.2;
 const dockingAim = { x: 0, y: 0 };
 
@@ -257,6 +280,7 @@ const dockedView = { yaw: .45, elevation: .45, blend: 1 };
 let drag = null;
 let openPanel = null;
 let targetSelected = false;
+let holdingAtStart = false;
 let courseMessage = '';
 let stationRequest = null;
 let encyclopediaKey = 'earth';
@@ -271,6 +295,7 @@ let completedExpeditions = new Set();
 let expeditionStorage = false;
 let expeditionText = null;
 let expeditionApproach = null;
+let expeditionNightBody = null;
 let nextExpeditionReadout = 0;
 let finaleTimeout;
 const testMode = new URLSearchParams(location.search).has('test');
@@ -304,6 +329,7 @@ const expeditionButtons = expeditions.map((entry) => {
   button.addEventListener('click', () => {
     chosenExpedition = entry;
     refreshExpedition();
+    byId('expedition-brief').scrollIntoView({ block: 'nearest', behavior: reducedMotion.matches ? 'auto' : 'smooth' });
   });
   return button;
 });
@@ -318,17 +344,9 @@ function missionSearchText(key) {
       entry.summary,
       ...entry.steps.filter(step => step.body === key).flatMap(step => [step.site, step.task, step.history].filter(Boolean)),
     ].join(' '))
-    .join(' ')
-    .toLowerCase();
+    .join(' ');
 }
 
-const searchIndex = Object.fromEntries(
-  ENCYCLOPEDIA_ORDER.map((key) => {
-    const entry = encyclopedia[key];
-    const dataText = entry.data.flatMap((group) => group.rows.flat()).join(' ');
-    return [key, [entry.name, entry.type, entry.description, entry.compare, dataText, missionSearchText(key), ...entry.funFacts].join(' ').toLowerCase()];
-  }),
-);
 const catalogCategories = [
   ['all', 'All'],
   ['planet', 'Planets'],
@@ -348,6 +366,40 @@ function categoryOf(key) {
   if (/dwarf planet|comet|asteroid/i.test(world.type)) return 'small';
   return 'planet';
 }
+
+const categoryKeywords = {
+  planet: 'planets', moon: 'moons', small: 'small bodies', star: 'stars', exoplanet: 'exoplanets', 'black-hole': 'black holes',
+};
+
+function searchKeywords(key) {
+  const world = worlds[key];
+  if (!world) return '';
+  return (world.parent ? worlds[world.parent].name + ' ' : '') + categoryKeywords[categoryOf(key)];
+}
+
+const searchFields = Object.fromEntries(
+  ENCYCLOPEDIA_ORDER.map((key) => {
+    const entry = encyclopedia[key];
+    const fields = {
+      header: [entry.name, entry.type, searchKeywords(key)],
+      description: [entry.description],
+      facts: [...entry.funFacts, entry.compare],
+      data: entry.data.flatMap(group => group.rows.map(row => row.join(' '))),
+      expeditions: [missionSearchText(key)],
+    };
+    return [key, Object.fromEntries(Object.entries(fields).map(([field, texts]) => [field, texts.map(normalizeSearchText).join('\n')]))];
+  }),
+);
+const searchIndex = Object.fromEntries(ENCYCLOPEDIA_ORDER.map(key => [key, Object.values(searchFields[key]).join('\n')]));
+
+function matchField(key, query) {
+  return Object.keys(searchFields[key]).find(field => searchFields[key][field].includes(query));
+}
+
+const destinationSearchText = new Map(destinations.map((button) => {
+  const { name, type } = flightTargets[button.dataset.body];
+  return [button, normalizeSearchText(name + ' ' + type + ' ' + searchKeywords(button.dataset.body))];
+}));
 
 function familyRootOf(key) {
   return worlds[key].parent ?? worlds[key].host ?? key;
@@ -482,7 +534,7 @@ catalogFilters.replaceChildren(...filterButtons);
 byId('guide-count').textContent = ENCYCLOPEDIA_ORDER.length;
 
 function searchText() {
-  return encyclopediaQuery.value.trim().toLowerCase();
+  return normalizeSearchText(encyclopediaQuery.value);
 }
 
 function matchesEntry(key, query) {
@@ -495,12 +547,8 @@ function visibleKeys() {
 }
 
 function matchPlace(key, query) {
-  const entry = encyclopedia[key];
-  if ((entry.name + ' ' + entry.type).toLowerCase().includes(query)) return '';
-  if (entry.description.toLowerCase().includes(query)) return 'description';
-  if (entry.funFacts.some(fact => fact.toLowerCase().includes(query)) || entry.compare.toLowerCase().includes(query)) return 'fun facts';
-  if (entry.data.some(group => group.rows.some(([label, value]) => (label + ' ' + value).toLowerCase().includes(query)))) return 'data';
-  return missionSearchText(key).includes(query) ? 'expeditions' : '';
+  const field = matchField(key, query);
+  return !field || field === 'header' ? '' : field === 'facts' ? 'fun facts' : field;
 }
 
 function renderCatalog() {
@@ -611,26 +659,55 @@ function renderFamily(key) {
   }));
 }
 
+function updateGuideFly() {
+  const label = docking.phase === 'docked' ? 'Undock to fly here'
+    : docking.phase ? 'Finish docking to fly here'
+    : walk.active ? 'Board the ship to fly here'
+    : 'Fly to ' + encyclopedia[encyclopediaKey].name;
+  setText(guideFly, label);
+  guideFly.disabled = !!docking.phase || walk.active;
+}
+
 function refreshCourse() {
   const destination = flightTargets[target];
   const guiding = !!flight.destination;
   updateExpeditionPanelAction();
-  byId('guide-fly').disabled = !!docking.phase || walk.active;
+  updateGuideFly();
   cameraToggle.disabled = !!docking.phase || walk.active;
-  courseButton.hidden = !!docking.phase || walk.active || !!openPanel || (!targetSelected && !guiding);
+  const undockFirst = docking.phase === 'docked';
+  courseButton.hidden = !!(docking.phase && (!undockFirst || target === 'iss')) || walk.active || !!openPanel || (!targetSelected && !guiding);
   byId('flight-legend').hidden = walk.active;
   byId('walk-legend').hidden = !walk.active;
-  courseProgress.hidden = !!openPanel || (!guiding && (!flight.viewingBody || targetSelected));
+  courseProgress.hidden = !!openPanel || (!guiding && (!flight.viewingBody || targetSelected || holdingAtStart));
   courseControls.hidden = courseButton.hidden && courseProgress.hidden;
-  courseButton.textContent = guiding || stationRequest ? 'Cancel flight' : 'Go To ' + destination.name;
+  courseButton.textContent = undockFirst ? 'Undock to fly to ' + destination.name
+    : guiding || stationRequest ? 'Cancel flight' : 'Go To ' + destination.name;
   courseButton.classList.toggle('engaged', guiding || !!stationRequest);
+  refreshTouchPad();
   updateFlightStatus();
   updateCourseProgress();
 }
 
+function refreshTouchPad() {
+  const body = flight.contactBody;
+  const onFoot = walk.active;
+  const onGround = !!body && !onFoot;
+  touchPad.hidden = !inputMode.touch || !!openPanel || !!docking.phase;
+  for (const button of touchFlightButtons) button.hidden = onFoot || onGround;
+  touchStepOut.hidden = !onGround || !terrains.has(body) || terrains.get(body).isWater(terrainPosition.subVectors(flight.position, body.position));
+  touchBoard.hidden = touchSprint.hidden = touchJump.hidden = !onFoot;
+  touchReverse.hidden = onGround;
+  setText(touchThrust.lastElementChild, onFoot ? 'Walk' : onGround ? 'Lift off' : 'Thrust');
+  setText(touchReverse.lastElementChild, onFoot ? 'Back' : 'Reverse');
+  if (!onFoot) sprintToggled = false;
+  touchSprint.setAttribute('aria-pressed', String(sprintToggled));
+  if (touchPad.hidden) touchPadHolds.releaseAll();
+  else touchPadHolds.releaseHidden();
+}
+
 function updateFlightStatus() {
   const { destination, avoidingBody, viewingBody, landingBody, liftoffBody, contactBody: body } = flight;
-  const departureHint = heldThrustKeys.size ? 'Release thrust, then press W' : 'W to lift off';
+  const departureHint = inputMode.say(heldThrustKeys.size ? 'releaseThenLiftOff' : 'liftOff');
   let status = courseMessage;
   if (!status) {
     if (stationRequest) status = 'Loading the ISS model…';
@@ -645,9 +722,9 @@ function updateFlightStatus() {
     else if (body?.photosphere) status = 'Holding above ' + body.name + ' · ' + departureHint;
     else if (body?.blackHole) status = 'Holding at the edge of ' + body.name + ' · ' + departureHint;
     else if (body && !body.landable) status = 'Holding above ' + body.name + '’s clouds · ' + departureHint;
-    else if (walk.active) status = 'On foot · WASD to walk · Shift to sprint · Space to jump · G to board';
+    else if (walk.active) status = inputMode.say('onFoot');
     else if (terrains.get(body)?.isWater(terrainPosition.subVectors(flight.position, body.position))) status = 'At sea' + (body === bodies.earth ? '' : ' on ' + body.name) + ' · ' + departureHint;
-    else if (terrains.has(body)) status = 'Landed on ' + body.name + ' · G to walk · ' + departureHint;
+    else if (terrains.has(body)) status = 'Landed on ' + body.name + ' · ' + inputMode.say('stepOut') + ' · ' + departureHint;
     else if (body) status = 'Landed on ' + body.name + ' · ' + departureHint;
   }
   if (flightStatus.textContent !== status) flightStatus.textContent = status;
@@ -725,6 +802,7 @@ async function beginCourse(key, expeditionStep = null) {
   }
   rearView = false;
   trackHomeOrbit = false;
+  touchPadHolds.releaseAll();
   heldThrustKeys.clear();
   const body = flightTargets[key];
   const rendezvous = key === 'iss' ? docking.rendezvous : null;
@@ -739,6 +817,10 @@ async function beginCourse(key, expeditionStep = null) {
     targetSelected = false;
     refreshCourse();
     return;
+  }
+  if (expeditionProgress.siteStep?.body === key) {
+    expeditionProgress.turnSiteIntoDaylight(expeditionProgress.siteStep, flight.position);
+    refreshExpeditionNight();
   }
   const approach = expeditionStep ? expeditionProgress.approachPosition(expeditionStep, expeditionSite)
     : galaxyDestinations[key] ? galaxyViewpointPosition(key) : null;
@@ -760,11 +842,12 @@ async function beginCourse(key, expeditionStep = null) {
     flight.startCourse(body, rendezvous || approach ? 0 : scene.viewingRadius(key), turnTo, rendezvous, approach,
       leavesView ? galaxyDeparture : null, berthTurn, arrival);
     turningAutomatically = true;
+    holdingAtStart = false;
     turnVelocity.set(0, 0, 0);
     expeditionApproach = expeditionStep;
   } catch (error) {
     console.error(error);
-    courseMessage = error.message;
+    courseMessage = 'No clear route to ' + body.name + ' from here. Fly farther out and try again.';
     goal.copy(orientation);
   }
   refreshCourse();
@@ -775,8 +858,8 @@ function showCruiseSpeed() {
     speedValue.textContent = 'Auto';
     speedArcFill.style.strokeDashoffset = 0;
   } else {
-    speedValue.textContent = cruiseSpeed >= lightYearPerSecond ? formatter.format(cruiseSpeed / lightYearPerSecond) + ' ly/s'
-      : cruiseSpeed >= SPEED_OF_LIGHT ? formatter.format(cruiseSpeed / SPEED_OF_LIGHT) + 'c' : formatter.format(cruiseSpeed) + ' km/h';
+    speedValue.textContent = cruiseSpeed >= lightYearPerSecond ? rangeFormatter.format(cruiseSpeed / lightYearPerSecond) + ' ly/s'
+      : cruiseSpeed >= SPEED_OF_LIGHT ? rangeFormatter.format(cruiseSpeed / SPEED_OF_LIGHT) + 'c' : rangeFormatter.format(cruiseSpeed) + ' km/h';
     speedArcFill.style.strokeDashoffset = 100 - 100 * Math.log(cruiseSpeed) / SPEED_ARC_SCALE;
   }
   speedReadout.classList.add('visible');
@@ -829,8 +912,8 @@ function formatDistance(distanceKm) {
 function formatLightTime(seconds) {
   if (seconds < 1e-3) return formatter.format(Math.round(seconds * 1e6)) + ' µs';
   if (seconds < 1) return formatter.format(seconds * 1e3) + ' ms';
+  if (seconds < 59.95) return seconds.toFixed(1) + ' s';
   const totalSeconds = Math.round(seconds);
-  if (totalSeconds < 60) return totalSeconds + ' s';
   const totalMinutes = Math.floor(totalSeconds / 60);
   if (totalMinutes < 60) return totalMinutes + ' min ' + (totalSeconds % 60) + ' s';
   const totalHours = Math.floor(totalMinutes / 60);
@@ -896,6 +979,7 @@ function cancelCourse() {
 function togglePanel(panel, restoreFocus = true) {
   const previous = openPanel;
   openPanel = panel;
+  if (panel) releaseHeldControls();
   refreshCourse();
   searchPanel.hidden = panel !== searchPanel;
   guide.hidden = panel !== guide;
@@ -909,6 +993,7 @@ function togglePanel(panel, restoreFocus = true) {
     searchQuery.focus();
   } else if (panel === guide) {
     encyclopediaQuery.value = '';
+    catalogFilter = 'all';
     refreshNearestBody();
     showEntry(nearestKey, true);
     encyclopediaQuery.focus();
@@ -918,16 +1003,13 @@ function togglePanel(panel, restoreFocus = true) {
     byId('expedition-heading').focus();
   } else if (previous && restoreFocus) {
     const previousToggle = previous === searchPanel ? searchToggle : previous === guide ? infoToggle : expeditionToggle;
-    previousToggle.focus();
+    (walk.active ? viewport : previousToggle).focus();
   }
 }
 
 function filterDestinations() {
-  const query = searchQuery.value.trim().toLowerCase();
-  for (const button of destinations) {
-    const body = flightTargets[button.dataset.body];
-    button.hidden = !(body.name + ' ' + body.type).toLowerCase().includes(query);
-  }
+  const query = normalizeSearchText(searchQuery.value);
+  for (const button of destinations) button.hidden = !destinationSearchText.get(button).includes(query);
   byId('search-empty').hidden = destinations.some(button => !button.hidden);
 }
 
@@ -945,6 +1027,7 @@ function setEncyclopediaTab(tabName) {
   encyclopediaTab = tabName;
   for (const button of tabButtons) {
     button.setAttribute('aria-selected', String(button.dataset.tab === tabName));
+    button.tabIndex = button.dataset.tab === tabName ? 0 : -1;
   }
   byId('tab-overview').hidden = tabName !== 'overview';
   byId('tab-compare').hidden = tabName !== 'compare';
@@ -955,6 +1038,7 @@ function setEncyclopediaTab(tabName) {
 function updateFactSpotlight(entry) {
   byId('body-insight').textContent = entry.funFacts[factIndex];
   byId('fact-counter').textContent = (factIndex + 1) + ' / ' + entry.funFacts.length;
+  byId('fact-counter').hidden = byId('next-fact').hidden = entry.funFacts.length < 2;
 }
 
 const compareOrbMaxPx = 200;
@@ -987,7 +1071,9 @@ function createCompareFigure(key, pxPerKm, notes) {
   label.append(name, sizeText);
   figure.append(orb, label);
   if (trueWidth < compareOrbMinPx) {
-    notes.push(world.name + ' would be only ' + trueWidth.toFixed(1) + ' px wide at this scale, so its dot is shown enlarged.');
+    const name = nameInSentence(key);
+    const apparentWidth = trueWidth < .1 ? 'far smaller than a pixel' : 'only ' + trueWidth.toFixed(1) + ' px wide';
+    notes.push(name[0].toUpperCase() + name.slice(1) + ' would be ' + apparentWidth + ' at this scale, so its dot is shown enlarged.');
   }
   return figure;
 }
@@ -1014,7 +1100,7 @@ function renderEncyclopedia(key, resetFact = true) {
   setBodyIcon(byId('body-icon'), key);
   byId('body-type').textContent = entry.type;
   bodyName.textContent = entry.name;
-  byId('guide-fly').textContent = 'Fly to ' + entry.name;
+  updateGuideFly();
   byId('body-description').textContent = entry.description;
   byId('body-highlights').replaceChildren(...entry.highlights.map(([label, value]) => createFactRow(label, value)));
   updateFactSpotlight(entry);
@@ -1052,28 +1138,22 @@ function renderEncyclopedia(key, resetFact = true) {
 }
 
 function updateMatchNote() {
-  const query = encyclopediaQuery.value.trim().toLowerCase();
+  const query = searchText();
   if (!query || guideBody.hidden) {
     encyclopediaMatch.hidden = true;
     return;
   }
   const entry = encyclopedia[encyclopediaKey];
-  const inHeader = (entry.name + ' ' + entry.type + ' ' + entry.description).toLowerCase().includes(query);
-  if (inHeader) {
-    encyclopediaMatch.hidden = true;
-    return;
-  }
-  const inFacts = entry.funFacts.some((fact) => fact.toLowerCase().includes(query)) || entry.compare.toLowerCase().includes(query);
-  const inData = entry.data.some((group) => group.rows.some(([k, v]) => (k + ' ' + v).toLowerCase().includes(query)));
-  if (inFacts) {
+  const field = matchField(encyclopediaKey, query);
+  if (field === 'facts') {
     encyclopediaMatch.textContent = 'Matched in Fun Facts for ' + entry.name;
     encyclopediaMatch.hidden = false;
     setEncyclopediaTab('facts');
-  } else if (inData) {
+  } else if (field === 'data') {
     encyclopediaMatch.textContent = 'Matched in All Data for ' + entry.name;
     encyclopediaMatch.hidden = false;
     setEncyclopediaTab('data');
-  } else if (missionSearchText(encyclopediaKey).includes(query)) {
+  } else if (field === 'expeditions') {
     encyclopediaMatch.textContent = 'Matched in Expeditions for ' + entry.name;
     encyclopediaMatch.hidden = false;
     setEncyclopediaTab('overview');
@@ -1126,6 +1206,7 @@ function toggleWalk() {
   }
   cancelCourse();
   courseMessage = '';
+  touchPadHolds.releaseAll();
   heldThrustKeys.clear();
   heldRollKeys.clear();
   rearView = false;
@@ -1152,6 +1233,7 @@ function resetFlight() {
   recenterWorld(systemAt(bodies[startBody].position));
   if (atGalaxy) flight.holdAt(galaxyViewpointPosition(startingSite), atGalaxy);
   else flight.reset(startingSite);
+  holdingAtStart = !!atGalaxy;
   expeditionProgress.stop();
   expeditionApproach = null;
   clearTimeout(finaleTimeout);
@@ -1284,6 +1366,8 @@ function syncDockingPose() {
   response.drive = docking.mainThrust;
   response.liftThrust = docking.liftThrust;
   if (!docking.phase) {
+    for (const key of thrustKeysAwaitingFlight) heldThrustKeys.add(key);
+    thrustKeysAwaitingFlight.clear();
     setManualCruiseSpeed(dockingCruiseSpeed);
     showCruiseSpeed();
     refreshCourse();
@@ -1309,11 +1393,45 @@ function updateMarker() {
 }
 
 function placeMarker(element, labelElement, marker, label) {
-  if (labelElement.textContent !== label) labelElement.textContent = label;
+  if (labelElement.textContent !== label || !markerHalfWidths.has(element)) {
+    labelElement.textContent = label;
+    markerHalfWidths.set(element, element.offsetWidth / 2);
+  }
+  const halfWidth = markerHalfWidths.get(element);
+  const x = Math.max(halfWidth + markerInset, Math.min(viewportWidth - halfWidth - markerInset, marker.x));
+  let y = marker.y;
+  if (marker.atEdge) {
+    for (const plate of markerPlates) {
+      if (x + halfWidth < plate.left || x - halfWidth > plate.right || y + markerPlateGap < plate.top || y - markerPlateGap > plate.bottom) continue;
+      y = plate.top + plate.bottom < viewportHeight ? plate.bottom + markerPlateGap : plate.top - markerPlateGap;
+    }
+  }
   element.style.setProperty('--bearing', marker.angle + 'rad');
-  element.style.left = marker.x + 'px';
-  element.style.top = marker.y + 'px';
+  element.style.left = x + 'px';
+  element.style.top = y + 'px';
 }
+
+let viewportWidth = 0;
+let viewportHeight = 0;
+
+function measureMarkerPlates() {
+  const frame = viewport.getBoundingClientRect();
+  viewportWidth = frame.width;
+  viewportHeight = frame.height;
+  markerHalfWidths.clear();
+  for (const plate of markerPlates) {
+    const { left, right, top, bottom } = plate.element.getBoundingClientRect();
+    plate.left = left - frame.left;
+    plate.right = right - frame.left;
+    plate.top = top - frame.top;
+    plate.bottom = bottom - frame.top;
+    if (plate.element.hidden) plate.left = plate.right = plate.top = plate.bottom = -Infinity;
+  }
+  byId('sim').style.setProperty('--bottom-hud-height', bottomHud.offsetHeight + 'px');
+}
+
+const markerPlateObserver = new ResizeObserver(measureMarkerPlates);
+for (const element of [viewport, expeditionHud, dockingHud, bottomHud]) markerPlateObserver.observe(element);
 
 function updateBodyMissions() {
   const related = expeditions.filter(entry => entry.steps.some(step => step.body === encyclopediaKey));
@@ -1348,14 +1466,16 @@ function updateBodyMissions() {
 
 function describeStep(step, previous) {
   const destination = step.body === 'moon' ? 'the Moon' : bodies[step.body].name;
+  const landing = step.kind !== 'flyby';
   return {
     fly: 'Fly to ' + destination,
     guided: 'Guided transfer to ' + destination + ' in progress.',
-    approaching: 'Guiding you over ' + step.site + '.',
-    holdThrust: step.kind === 'land' ? 'Hold W to descend and land.' : 'Hold W to descend and complete the flyby.',
-    guide: step.kind === 'land' ? 'Guide to landing site' : 'Guide to site',
+    approaching: 'Guiding you over ' + (step.site ?? previous?.site) + '.',
+    holdThrust: inputMode.say(landing ? 'descendAndLand' : 'descendForFlyby'),
+    guide: landing ? 'Guide to landing site' : 'Guide to site',
     landingHandoff: step.kind === 'land' && previous?.kind === 'flyby' && previous.body === step.body
       ? 'Flyby complete. Line up for the landing.' : '',
+    returnToWalk: 'Land on ' + destination + ' to do your walk.',
     objective: step.kind === 'walk' ? 'Walk ' + step.meters + ' m on ' + destination
       : (step.kind === 'land' ? 'Land near ' : 'Fly over ') + step.site,
     distanceTarget: step.rangeKm ? ' / ' + formatter.format(step.rangeKm) + ' km max' : '',
@@ -1381,6 +1501,26 @@ function updateExpeditionPanelAction() {
     : completedExpeditions.has(chosenExpedition.id) ? 'Fly again' : 'Start expedition';
   if (expeditionAction.textContent !== label) expeditionAction.textContent = label;
   expeditionAction.disabled = transfer && (walk.active || (!!docking.phase && docking.phase !== 'docked'));
+  setText(expeditionStatus, describeExpeditionStatus(running));
+}
+
+function describeExpeditionStatus(inProgress) {
+  if (expeditionAction.disabled) {
+    return walk.active ? inputMode.say('boardBeforeStarting') : 'Wait for the docking maneuver to finish.';
+  }
+  if (inProgress) {
+    return 'Step ' + (expeditionProgress.stepIndex + 1) + ' of ' + chosenExpedition.steps.length + ' in progress';
+  }
+  if (expeditionProgress.step) return 'Starting ends the ' + expeditionProgress.expedition.name + ' expedition.';
+  if (!completedExpeditions.has(chosenExpedition.id)) return '';
+  return expeditionStorage
+    ? 'Completed and logged in the Encyclopedia.'
+    : 'Completed for this session. Browser storage is unavailable.';
+}
+
+function refreshExpeditionNight() {
+  const site = expeditionProgress.siteStep;
+  expeditionNightBody = site && expeditionProgress.isDark(site) ? site.body : null;
 }
 
 function refreshExpedition() {
@@ -1388,6 +1528,7 @@ function refreshExpedition() {
   const step = expeditionProgress.step;
   expeditionText = step && describeStep(step, active.steps[expeditionProgress.stepIndex - 1]);
   nextExpeditionReadout = 0;
+  refreshExpeditionNight();
   expeditions.forEach((entry, index) => {
     const button = expeditionButtons[index];
     button.setAttribute('aria-pressed', String(entry === chosenExpedition));
@@ -1411,20 +1552,8 @@ function refreshExpedition() {
   }));
 
   const inProgress = running && !!step;
-  const completed = completedExpeditions.has(chosenExpedition.id);
   updateExpeditionPanelAction();
   expeditionStop.hidden = !inProgress;
-  if (inProgress) {
-    expeditionStatus.textContent = 'Step ' + (expeditionProgress.stepIndex + 1) + ' of ' + chosenExpedition.steps.length + ' in progress';
-  } else if (active && step && !expeditionAction.disabled) {
-    expeditionStatus.textContent = 'Starting ends the ' + active.name + ' expedition.';
-  } else if (completed) {
-    expeditionStatus.textContent = expeditionStorage
-      ? 'Completed and logged in the Encyclopedia.'
-      : 'Completed for this session. Browser storage is unavailable.';
-  } else if (walk.active) {
-    expeditionStatus.textContent = 'Press G to board your ship before starting.';
-  } else expeditionStatus.textContent = '';
 
   expeditionHudHeading.textContent = step
     ? active.name + ' · Step ' + (expeditionProgress.stepIndex + 1) + ' of ' + active.steps.length
@@ -1465,27 +1594,30 @@ function setExpeditionHint(hint, action = '', label = '', aim = '') {
 
 function showExpeditionGuidance(step, transfer, marker) {
   const body = bodies[step.body];
-  if (flight.destination === body) setExpeditionHint(expeditionApproach === step ? expeditionText.approaching : expeditionText.guided);
+  const approaching = expeditionApproach !== null && expeditionApproach === expeditionProgress.siteStep;
+  if (flight.destination === body) setExpeditionHint(approaching ? expeditionText.approaching : expeditionText.guided);
   else if (transfer) {
-    if (docking.phase === 'docked') setExpeditionHint('Undock from the ISS to begin the approach.', 'undock', 'Undock (F)');
+    if (docking.phase === 'docked') setExpeditionHint('Undock from the ISS to begin the approach.', 'undock', inputMode.say('undockButton'));
     else if (docking.phase) setExpeditionHint('Wait for the docking maneuver to finish.');
-    else if (walk.active) setExpeditionHint('Press G to board your ship.');
+    else if (walk.active) setExpeditionHint(inputMode.say('board'));
     else setExpeditionHint('', 'fly', expeditionText.fly);
-  } else if (step.kind === 'walk') {
-    if (walk.active) setExpeditionHint('Use WASD to move. Hold Shift to sprint or press Space to jump.');
-    else if (flight.contactBody === body) setExpeditionHint('Use WASD once you’re outside.', 'walk', 'Step out (G)');
-    else setExpeditionHint('Land here again to continue your walk.');
+  } else if (step.kind === 'walk' && flight.contactBody === body) {
+    if (walk.active) setExpeditionHint(inputMode.say('walk'));
+    else setExpeditionHint(inputMode.say('walkOnceOutside'), 'walk', inputMode.say('stepOutButton'));
   } else if (flight.contactBody === body) {
     const hint = step.kind === 'land' ? 'Touchdown is outside the landing zone.' : 'The flyby needs an airborne pass.';
     setExpeditionHint(hint, 'fly', expeditionText.guide);
   } else if (flight.landingBody === body) setExpeditionHint('Touchdown in progress.');
   else if (flight.liftoffBody === body) setExpeditionHint('Lifting off. Then line up another approach.');
-  else if (expeditionApproach === step && flight.viewingBody === body) setExpeditionHint(expeditionText.holdThrust);
-  else if (marker?.blocker) {
-    setExpeditionHint('The site is beyond the horizon. You can fly around the body with W after lining up.', 'fly', expeditionText.guide, 'turn');
+  else if (approaching && flight.viewingBody === body) setExpeditionHint(expeditionText.holdThrust);
+  else if (step.kind === 'walk') setExpeditionHint(expeditionText.returnToWalk, 'fly', expeditionText.guide);
+  else if (!approaching && expeditionProgress.aboveLandingZone(step)) {
+    setExpeditionHint(inputMode.say('insideLandingZone'), 'fly', expeditionText.guide);
+  } else if (marker?.blocker) {
+    setExpeditionHint(inputMode.say('beyondHorizon'), 'fly', expeditionText.guide, 'turn');
   } else {
-    const hint = expeditionApproach === step ? expeditionText.holdThrust
-      : expeditionText.landingHandoff || 'Use W to approach after lining up. Scroll to adjust cruise speed.';
+    const hint = approaching ? expeditionText.holdThrust
+      : expeditionText.landingHandoff || inputMode.say('approach');
     setExpeditionHint(hint, 'fly', expeditionText.guide, 'aim');
   }
 }
@@ -1529,6 +1661,7 @@ function updateExpedition(now, walkedKm) {
     if (expeditionProgress.complete) finishExpedition();
     refreshExpedition();
   }
+  scene.fillNight(expeditionNightBody);
   const step = expeditionProgress.step;
   const showHud = !openPanel && !!expeditionProgress.expedition;
   if (expeditionHud.hidden === showHud) expeditionHud.hidden = !showHud;
@@ -1552,7 +1685,7 @@ function flyToExpeditionStep(step) {
   cancelCourse();
   selectTarget(step.body);
   targetSelected = true;
-  beginCourse(step.body, step.kind === 'walk' ? null : step);
+  beginCourse(step.body, expeditionProgress.siteStep);
 }
 
 function aimAtExpeditionSite(step, alongHorizon) {
@@ -1735,7 +1868,8 @@ for (const button of destinations) {
 }
 searchToggle.addEventListener('click', () => togglePanel(openPanel === searchPanel ? null : searchPanel));
 courseButton.addEventListener('click', () => {
-  if (flight.destination || stationRequest) cancelCourse();
+  if (docking.phase) useDocking();
+  else if (flight.destination || stationRequest) cancelCourse();
   else beginCourse(target);
   viewport.focus();
 });
@@ -1779,9 +1913,10 @@ encyclopediaQuery.addEventListener('input', filterEncyclopedia);
 encyclopediaQuery.addEventListener('keydown', (event) => {
   if (event.key === 'Enter') {
     event.preventDefault();
-    const first = browsing ? visibleRows().find(row => !row.classList.contains('context')) : null;
-    if (!first) return;
-    showEntry(first.dataset.body);
+    const rows = browsing ? visibleRows().filter(row => !row.classList.contains('context')) : [];
+    const best = bestNameMatch(rows, row => encyclopedia[row.dataset.body].name, searchText());
+    if (!best) return;
+    showEntry(best.dataset.body);
     bodyName.focus({ preventScroll: true });
   } else if (event.key === 'ArrowDown') {
     event.preventDefault();
@@ -1828,7 +1963,9 @@ catalog.addEventListener('keydown', (event) => {
 guideBack.addEventListener('click', () => showBrowse(true));
 byId('family-chips').addEventListener('click', (event) => {
   const chip = event.target.closest('.family-chip');
-  if (chip && chip.dataset.body !== encyclopediaKey) showEntry(chip.dataset.body);
+  if (!chip || chip.dataset.body === encyclopediaKey) return;
+  showEntry(chip.dataset.body);
+  bodyName.focus({ preventScroll: true });
 });
 followNearestButton.addEventListener('click', () => {
   refreshNearestBody();
@@ -1837,7 +1974,18 @@ followNearestButton.addEventListener('click', () => {
 });
 for (const button of tabButtons) {
   button.addEventListener('click', () => setEncyclopediaTab(button.dataset.tab));
+  button.addEventListener('keydown', (event) => {
+    const last = tabButtons.length - 1;
+    const index = tabButtons.indexOf(button);
+    const steps = { ArrowRight: index === last ? 0 : index + 1, ArrowLeft: index === 0 ? last : index - 1, Home: 0, End: last };
+    if (!Object.hasOwn(steps, event.key)) return;
+    event.preventDefault();
+    const next = tabButtons[steps[event.key]];
+    setEncyclopediaTab(next.dataset.tab);
+    next.focus();
+  });
 }
+setEncyclopediaTab(encyclopediaTab);
 byId('next-fact').addEventListener('click', () => {
   const entry = encyclopedia[encyclopediaKey];
   factIndex = (factIndex + 1) % entry.funFacts.length;
@@ -1845,7 +1993,7 @@ byId('next-fact').addEventListener('click', () => {
 });
 byId('prev-body').addEventListener('click', () => stepEncyclopedia(-1));
 byId('next-body').addEventListener('click', () => stepEncyclopedia(1));
-byId('guide-fly').addEventListener('click', () => {
+guideFly.addEventListener('click', () => {
   if (docking.phase) return;
   cancelCourse();
   selectTarget(encyclopediaKey);
@@ -1861,7 +2009,8 @@ dockingView.addEventListener('click', toggleRearView);
 searchQuery.addEventListener('input', filterDestinations);
 searchPanel.addEventListener('submit', (event) => {
   event.preventDefault();
-  destinations.find(button => !button.hidden)?.click();
+  const visible = destinations.filter(button => !button.hidden);
+  bestNameMatch(visible, button => flightTargets[button.dataset.body].name, normalizeSearchText(searchQuery.value))?.click();
 });
 searchPanel.addEventListener('keydown', (event) => {
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
@@ -1878,8 +2027,7 @@ document.addEventListener('pointerdown', (event) => {
 });
 
 function openDialog(isControls) {
-  heldThrustKeys.clear();
-  heldRollKeys.clear();
+  releaseHeldControls();
   drag = null;
   togglePanel(null, false);
   byId('dialog-title').textContent = isControls ? 'Flight controls' : 'Simulation & credits';
@@ -1888,6 +2036,13 @@ function openDialog(isControls) {
   if (!dialog.open) dialog.showModal();
   else dialog.querySelector('.close-button').focus();
 }
+dialog.addEventListener('close', () => {
+  if (walk.active) viewport.focus({ preventScroll: true });
+});
+byId('restart-flight').addEventListener('click', () => {
+  dialog.close();
+  resetFlight();
+});
 byId('help').addEventListener('click', () => openDialog(true));
 byId('about').addEventListener('click', () => openDialog(false));
 byId('back-to-controls').addEventListener('click', () => openDialog(true));
@@ -1899,11 +2054,13 @@ fullscreen.addEventListener('click', async () => {
     else await byId('sim').requestFullscreen();
   } catch (error) {
     console.error('Fullscreen could not be changed.', error);
-    fullscreen.title = 'Fullscreen unavailable';
+    courseMessage = 'Fullscreen is unavailable in this browser.';
+    updateFlightStatus();
   }
 });
 document.addEventListener('fullscreenchange', () => {
   fullscreen.setAttribute('aria-label', document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen');
+  fullscreen.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Fullscreen';
 });
 
 viewport.addEventListener('wheel', (event) => {
@@ -1912,8 +2069,11 @@ viewport.addEventListener('wheel', (event) => {
   if (!deltaY) return;
 
   event.preventDefault();
+  adjustCruiseSpeed(deltaY * (wheelUnits[deltaMode] ?? 1));
+}, { passive: false });
+
+function adjustCruiseSpeed(scroll) {
   if (flight.contactBody || flight.liftoffBody || docking.phase) return;
-  const scroll = deltaY * (wheelUnits[deltaMode] ?? 1);
   if (autoCruiseEnabled) {
     if (scroll <= 0) return;
     setManualCruiseSpeed(cruiseSpeed);
@@ -1930,7 +2090,58 @@ viewport.addEventListener('wheel', (event) => {
   if (next === cruiseSpeed) return;
   cruiseSpeed = next;
   showCruiseSpeed();
-}, { passive: false });
+}
+
+function holdThrust(key) {
+  cancelCourse();
+  trackHomeOrbit = false;
+  heldThrustKeys.add(key);
+}
+
+function releaseThrustKey(key) {
+  if (heldThrustKeys.delete(key) && !heldThrustKeys.size) {
+    flight.releaseThrust();
+    if (flight.contactBody) updateFlightStatus();
+  }
+}
+
+function holdRoll(key) {
+  cancelCourse();
+  trackHomeOrbit = false;
+  if (!heldRollKeys.size) holdHeading();
+  heldRollKeys.add(key);
+}
+
+function releaseHeldControls() {
+  sprintHeld = false;
+  touchPadHolds.releaseAll();
+  thrustKeysAwaitingFlight.clear();
+  for (const key of [...heldThrustKeys]) releaseThrustKey(key);
+  heldRollKeys.clear();
+}
+
+function pressTouchHold(key) {
+  if (!started || dialog.open || docking.phase) return;
+  if (key === 'q' || key === 'e') holdRoll(key);
+  else holdThrust(key);
+}
+
+function releaseTouchHold(key) {
+  releaseThrustKey(key);
+  heldRollKeys.delete(key);
+}
+
+function tapTouchButton(action) {
+  if (!started || dialog.open) return;
+  if (action === 'faster') adjustCruiseSpeed(-touchSpeedStep);
+  else if (action === 'slower') adjustCruiseSpeed(touchSpeedStep);
+  else if (action === 'walk') toggleWalk();
+  else if (action === 'jump') walk.jump();
+  else if (action === 'sprint') {
+    sprintToggled = !sprintToggled;
+    refreshTouchPad();
+  }
+}
 
 viewport.addEventListener('pointerdown', (event) => {
   if (!started || (docking.phase && docking.phase !== 'docked') || drag || event.button !== 0) return;
@@ -1971,7 +2182,13 @@ window.addEventListener('keydown', (event) => {
     return;
   }
   if (!started || dialog.open || event.altKey || event.ctrlKey || event.metaKey) return;
-  if (event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (event.target.closest?.('input, textarea, select, [contenteditable]')) {
+    if (event.repeat && pressedKeyCodes.has(event.code)) event.preventDefault();
+    return;
+  }
+  const key = gameKey(event);
+  if (event.target instanceof Node && openPanel?.contains(event.target) && key !== 'i') return;
+  if (event.code) pressedKeyCodes.add(event.code);
   sprintHeld = event.shiftKey;
   if (event.code === 'Space' && walk.active && !openPanel && !event.target.closest?.('button, a')) {
     event.preventDefault();
@@ -1980,7 +2197,6 @@ window.addEventListener('keydown', (event) => {
   }
   if (event.repeat) return;
 
-  const key = event.key.toLowerCase();
   if (key === 'g') {
     if (terrains.has(flight.contactBody)) event.preventDefault();
     toggleWalk();
@@ -2006,49 +2222,41 @@ window.addEventListener('keydown', (event) => {
   }
   if (docking.phase && 'wasdqe'.includes(key) && key.length === 1) {
     event.preventDefault();
+    if (docking.phase === 'undocking' && 'wasd'.includes(key)) thrustKeysAwaitingFlight.add(key);
     return;
   }
   if ('wasd'.includes(key) && key.length === 1) {
     event.preventDefault();
-    cancelCourse();
-    trackHomeOrbit = false;
-    heldThrustKeys.add(key);
+    holdThrust(key);
   } else if (key === 'q' || key === 'e') {
     event.preventDefault();
-    cancelCourse();
-    trackHomeOrbit = false;
-    if (!heldRollKeys.size) holdHeading();
-    heldRollKeys.add(key);
+    holdRoll(key);
   } else if (key === 'r') {
     resetFlight();
   } else if (key === 'v') {
     cycleView();
   } else if (key === 'i') {
+    event.preventDefault();
     togglePanel(openPanel === guide ? null : guide);
   }
 });
 window.addEventListener('keyup', (event) => {
   sprintHeld = event.shiftKey;
-  const key = event.key.toLowerCase();
-  if (heldThrustKeys.delete(key) && !heldThrustKeys.size) {
-    flight.releaseThrust();
-    if (flight.contactBody) updateFlightStatus();
-  }
+  pressedKeyCodes.delete(event.code);
+  const key = gameKey(event);
+  thrustKeysAwaitingFlight.delete(key);
+  releaseThrustKey(key);
   heldRollKeys.delete(key);
 });
 window.addEventListener('blur', () => {
-  sprintHeld = false;
-  heldThrustKeys.clear();
-  heldRollKeys.clear();
+  releaseHeldControls();
+  pressedKeyCodes.clear();
   drag = null;
-  if (flight.contactBody) updateFlightStatus();
 });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
-    sprintHeld = false;
-    heldThrustKeys.clear();
-    heldRollKeys.clear();
-    if (flight.contactBody) updateFlightStatus();
+    releaseHeldControls();
+    pressedKeyCodes.clear();
   }
 });
 
@@ -2154,7 +2362,7 @@ export function startFlight() {
     } else if (walk.active) {
       const ahead = Number(heldThrustKeys.has('w')) - Number(heldThrustKeys.has('s'));
       const sideways = Number(heldThrustKeys.has('d')) - Number(heldThrustKeys.has('a'));
-      walkedKm = walk.advance(orientation, goal, ahead, sideways, dt, sprintHeld);
+      walkedKm = walk.advance(orientation, goal, ahead, sideways, dt, sprintHeld || sprintToggled);
       orientation.slerp(goal, -Math.expm1(-dt * 10));
     } else advanceShip(elapsed, dt);
     if (flight.destination && !courseProgress.hidden) updateCourseProgress();
@@ -2559,8 +2767,11 @@ function testLandAt(key, options = {}) {
     throw new Error('landAt() did not settle on ' + body.name + '. Contact body: ' + (testKeyOf(flight.contactBody) ?? 'none'));
   }
   setSurfaceHeading(body);
+  autoCruiseEnabled = false;
+  cruiseSpeed = arrivalCruiseSpeed;
   orientation.copy(goal);
   updateExpedition(performance.now(), 0);
+  refreshCourse();
   return testState();
 }
 

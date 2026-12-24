@@ -2,16 +2,35 @@ const startButton = document.getElementById('start');
 const launchSite = document.getElementById('launch-site');
 const loadStatus = document.getElementById('loading');
 const loader = document.getElementById('loader');
+const loaderHelp = document.getElementById('loader-help');
 const loaderScreen = createLoaderScreen(loader);
 const sim = document.getElementById('sim');
 const testParams = new URLSearchParams(location.search);
 const testMode = testParams.has('test');
 const slideMilliseconds = 9000;
 const fadeMilliseconds = 800;
+const stallMilliseconds = 60000;
+let stallTimer = 0;
 
-document.addEventListener('loadprogress', ({ detail }) => loaderScreen.setProgress(detail.fraction, detail.stage));
+loaderHelp.style.animationDelay = '0s';
+document.addEventListener('loadprogress', ({ detail }) => {
+  if (!loader.isConnected) return;
+  watchForStall();
+  loaderScreen.setProgress(detail.fraction, detail.stage);
+});
+
+function stopStallWatch() {
+  clearTimeout(stallTimer);
+  loaderHelp.hidden = true;
+}
+
+function watchForStall() {
+  stopStallWatch();
+  stallTimer = setTimeout(() => { loaderHelp.hidden = false; }, stallMilliseconds);
+}
 
 function hideLoader() {
+  stopStallWatch();
   sim.classList.add('menu-ready');
   loader.classList.add('done');
   setTimeout(() => loader.remove(), 800);
@@ -20,15 +39,25 @@ function hideLoader() {
 function showLoadFailure(message, error) {
   if (error) console.error(error);
   hideLoader();
+  sim.classList.add('load-failed');
   loadStatus.textContent = message;
   startButton.querySelector('span').textContent = 'Reload';
   startButton.disabled = false;
   startButton.onclick = () => window.location.reload();
 }
 
-const loadDeadline = setTimeout(() => {
-  showLoadFailure('The 3D view is taking longer than expected. Reload if it does not start.');
-}, testMode ? 300000 : 15000);
+const webglHelp = 'WebGL 2 is unavailable in this browser. Check hardware acceleration or try another browser, then reload.';
+
+class UnsupportedBrowser extends Error {}
+
+async function loadApp() {
+  const context = document.createElement('canvas').getContext('webgl2');
+  if (!context) throw new UnsupportedBrowser(webglHelp);
+  context.getExtension('WEBGL_lose_context')?.loseContext();
+  if (typeof DecompressionStream === 'undefined') throw new UnsupportedBrowser('This browser is too old to run EzUniversum. Update it or try another browser.');
+  watchForStall();
+  return import('./app.js');
+}
 
 function twoDigits(number) {
   return String(number).padStart(2, '0');
@@ -223,8 +252,7 @@ function createDropdown(select, container) {
 
 const launchSiteDropdown = createDropdown(launchSite, document.getElementById('launch-site-dropdown'));
 
-import('./app.js').then(async ({ launchSites, setBodyIcon, prepareStation, previewStart, showcaseBodies, showShowcase, drawShowcase, startFlight, applyTestScenario }) => {
-  clearTimeout(loadDeadline);
+loadApp().then(async ({ launchSites, setBodyIcon, prepareStation, previewStart, showcaseBodies, showShowcase, drawShowcase, startFlight, applyTestScenario }) => {
   const startLabel = startButton.querySelector('span');
   const groups = new Map();
   launchSite.replaceChildren();
@@ -252,6 +280,7 @@ import('./app.js').then(async ({ launchSites, setBodyIcon, prepareStation, previ
     const request = ++selection;
     const site = launchSite.value;
     startLabel.textContent = 'Start flight';
+    startButton.classList.remove('retrying');
     startButton.disabled = true;
     startButton.onclick = launch;
     loadStatus.hidden = site !== 'iss';
@@ -266,6 +295,7 @@ import('./app.js').then(async ({ launchSites, setBodyIcon, prepareStation, previ
       loadStatus.textContent = 'The ISS model could not load. Retry or select a planetary orbit.';
       loadStatus.hidden = false;
       startLabel.textContent = 'Retry';
+      startButton.classList.add('retrying');
       startButton.onclick = prepareLaunch;
     }
     startButton.disabled = false;
@@ -290,8 +320,7 @@ import('./app.js').then(async ({ launchSites, setBodyIcon, prepareStation, previ
   launchSite.addEventListener('change', prepareLaunch);
   await prepareLaunch();
 }).catch((error) => {
-  clearTimeout(loadDeadline);
-  showLoadFailure(error?.message === 'WebGL 2 unavailable'
-    ? 'WebGL 2 is unavailable in this browser. Check hardware acceleration or try another browser, then reload.'
+  showLoadFailure(error instanceof UnsupportedBrowser ? error.message
+    : error?.message === 'WebGL 2 unavailable' ? webglHelp
     : 'The 3D view could not load. Reload to try again. The browser console has the error details.', error);
 });

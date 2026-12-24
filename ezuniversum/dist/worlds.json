@@ -326,7 +326,7 @@
       ],
       [
         "Length of day",
-        "24.6 hours"
+        "24.7 hours"
       ],
       [
         "Average distance to Sun",
@@ -524,7 +524,7 @@
         "5.2 AU"
       ]
     ],
-    "insight": "The Great Red Spot is a storm larger than Earth that has raged for hundreds of years.",
+    "insight": "The Great Red Spot is a storm larger than Earth that has raged for at least 190 years.",
     "source": "https://science.nasa.gov/jupiter/facts/"
   },
   "io": {
@@ -716,7 +716,7 @@
       ],
       [
         "Length of day",
-        "10.7 hours"
+        "10.6 hours"
       ],
       [
         "Average distance to Sun",
@@ -1798,6 +1798,7 @@
     "gravitationalParameter": 142270000,
     "albedo": 0.15,
     "landable": false,
+    "clearance": 1000,
     "host": "hd-189733",
     "lockedTo": "hd-189733",
     "orbit": {
@@ -1876,7 +1877,7 @@
       ["Mass", "71% of the Sun"],
       ["Distance from the Sun", "202 light-years"]
     ],
-    "insight": "K2-141 b is the shortest-period planet with a precisely measured mass: a super-Earth that completes a year every 6.7 hours.",
+    "insight": "K2-141 b is one of the shortest-period planets with a measured mass: a super-Earth that completes a year every 6.7 hours.",
     "source": "https://science.nasa.gov/exoplanet-catalog/k2-141-b/"
   },
   "k2-141b": {
@@ -2034,7 +2035,7 @@
     "activity": 0.15,
     "beacon": [1, 0.84, 0.64],
     "sky": { "rightAscension": 133.14921, "declination": 28.33082, "distanceLy": 41.06 },
-    "description": "A Sun-like star in Cancer, slightly smaller and cooler than the Sun and just visible to the naked eye under dark skies. It holds five known planets, and a faint red dwarf companion circles the pair from about a thousand times Earth's distance from the Sun.",
+    "description": "A Sun-like star in Cancer, slightly smaller and cooler than the Sun and just visible to the naked eye under dark skies. It holds five known planets, and a faint red dwarf companion circles it from about a thousand times Earth's distance from the Sun.",
     "facts": [
       ["Spectral type", "G8 V yellow dwarf"],
       ["Surface temperature", "≈ 4,900 °C"],
@@ -2108,6 +2109,7 @@
     "gravitationalParameter": 113260000,
     "albedo": 0.1,
     "landable": false,
+    "clearance": 1000,
     "host": "wasp-76",
     "lockedTo": "wasp-76",
     "orbitStart": false,
@@ -2566,6 +2568,7 @@
     "gravitationalParameter": 77279000,
     "albedo": 0.3,
     "landable": false,
+    "clearance": 1000,
     "host": "pegasi-51",
     "lockedTo": "pegasi-51",
     "orbit": {
@@ -2658,6 +2661,7 @@
     "gravitationalParameter": 3352200,
     "albedo": 0.5,
     "landable": false,
+    "clearance": 1000,
     "host": "gj-1214",
     "lockedTo": "gj-1214",
     "orbit": {
@@ -2749,6 +2753,7 @@
     "gravitationalParameter": 35599000,
     "albedo": 0.15,
     "landable": false,
+    "clearance": 1000,
     "host": "wasp-39",
     "lockedTo": "wasp-39",
     "orbitStart": false,
@@ -2841,6 +2846,7 @@
     "gravitationalParameter": 188760000,
     "albedo": 0.02,
     "landable": false,
+    "clearance": 1000,
     "host": "tres-2",
     "lockedTo": "tres-2",
     "orbitStart": false,
@@ -3207,6 +3213,7 @@
     "gravitationalParameter": 11686965,
     "albedo": 0.5,
     "landable": false,
+    "clearance": 1000,
     "host": "ltt-9779",
     "lockedTo": "ltt-9779",
     "orbitStart": false,
@@ -3327,6 +3334,7 @@
     "gravitationalParameter": 364857240,
     "albedo": 0.1,
     "landable": false,
+    "clearance": 1000,
     "host": "kelt-9",
     "lockedTo": "kelt-9",
     "orbitStart": false,

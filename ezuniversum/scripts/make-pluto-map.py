@@ -5,6 +5,7 @@ import numpy as np
 from PIL import Image
 
 from surface_reconstruction import reconstruct, smooth, surrounding_color
+from terrain_codec import unpack_terrain
 
 
 def build(mosaic, world_assets):
@@ -13,7 +14,7 @@ def build(mosaic, world_assets):
     colors = np.roll(np.asarray(image, dtype=np.float32), image.width // 2, axis=1)
     observed = colors.max(axis=2) > 15
 
-    heights = np.fromfile(world_assets / "terrain.bin", dtype=">u2", count=720 * 1440)
+    heights = unpack_terrain((world_assets / "terrain.bin").read_bytes())[:720 * 1440]
     elevations = heights.reshape(720, 1440)[::-1].astype(np.float32) - 12000
     tone = np.clip(148 + elevations * .018, 90, 200).astype("uint8")
     tone = np.asarray(Image.fromarray(tone).resize(image.size, Image.Resampling.BICUBIC))

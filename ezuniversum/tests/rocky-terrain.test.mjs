@@ -3,16 +3,17 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Quaternion, Vector3 } from '../dist/vendor/three.module.min.js';
 import { createRockyTerrain, rockyKeys } from '../dist/rocky-terrain.js';
+import { unpackTerrain } from '../dist/terrain-codec.js';
 import { worldAsset } from '../dist/world-catalog.js';
 import { bodies, createFlight, firstContact, recenterOn, systemAt } from '../dist/flight.js';
 import { createSurfaceWalk } from '../dist/surface-walk.js';
 import { gearMounts, gearClearance, shipModelKmPerUnit } from '../dist/ship.js';
 import { createExpeditionTracker, expeditions } from '../dist/expeditions.js';
 
-const terrains = new Map(rockyKeys.map(key => {
+const terrains = new Map(await Promise.all(rockyKeys.map(async key => {
   const url = new URL('../dist/assets/' + worldAsset(key, 'terrain.bin'), import.meta.url);
-  return [bodies[key], createRockyTerrain(key, Uint8Array.from(readFileSync(url)).buffer)];
-}));
+  return [bodies[key], createRockyTerrain(key, await unpackTerrain(readFileSync(url)))];
+})));
 
 function directionAt(terrain, latitude, longitude) {
   const lat = latitude * Math.PI / 180;
@@ -380,10 +381,10 @@ test('after a powered approach the ground stops sliding under the ship', () => {
   }
 });
 
-test('planets stop turning near their surface and orbits above it keep their speed', () => {
+test('planets stop turning near their surface and orbits above it keep their speed', async () => {
   const body = bodies.mars;
   const marsUrl = new URL('../dist/assets/' + worldAsset('mars', 'terrain.bin'), import.meta.url);
-  const terrain = createRockyTerrain('mars', Uint8Array.from(readFileSync(marsUrl)).buffer);
+  const terrain = createRockyTerrain('mars', await unpackTerrain(readFileSync(marsUrl)));
   const up = new Vector3(0, 0, 1);
   for (const [altitudeKm, turns] of [[60, false], [200, true]]) {
     terrain.resetRotation();

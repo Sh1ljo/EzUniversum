@@ -97,7 +97,7 @@ export const magellanicSample = `
   void sampleGalaxy(vec3 p, float stepLength, float footprint, out vec3 emission, out float extinction) {
     float radius = length(p.xz);
     float height = p.y;
-    vec4 disk = textureLod(map, p.xz * (0.5 / RADIUS) + 0.5, log2(max(footprint * mapTexels * (0.5 / RADIUS), 1.0)));
+    vec4 disk = mapLight(p.xz * (0.5 / RADIUS) + 0.5, log2(max(footprint * mapTexels * (0.5 / RADIUS), 1.0)));
     float clump = 0.35 + 1.3 * clumpNoise(p, 1700.0, 0.0, footprint);
     if (stepLength < 700.0) {
       float fine = clumpNoise(p, 240.0, 0.37, footprint);

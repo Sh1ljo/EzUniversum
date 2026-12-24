@@ -8,6 +8,8 @@ from rasterio.enums import Resampling
 from rasterio.features import rasterize
 from rasterio.transform import from_bounds
 
+from terrain_codec import pack_terrain
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -49,7 +51,7 @@ def main():
     encoded[wet] |= 32768
     output = Path(__file__).resolve().parents[1] / "dist/assets/worlds/earth/terrain.bin"
     output.parent.mkdir(parents=True, exist_ok=True)
-    encoded[::-1].astype("<u2").tofile(output)
+    output.write_bytes(pack_terrain(encoded[::-1]))
 
 
 if __name__ == "__main__":

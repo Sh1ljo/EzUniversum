@@ -4,9 +4,10 @@ import test from 'node:test';
 import { Quaternion, Vector3 } from '../dist/vendor/three.module.min.js';
 import { createEarthTerrain, earthElevationOffset, earthTerrainAsset, earthTerrainHeight, earthTerrainWidth } from '../dist/earth-terrain.js';
 import { bodies, createFlight, firstContact } from '../dist/flight.js';
+import { unpackTerrain } from '../dist/terrain-codec.js';
 import { createSurfaceWalk } from '../dist/surface-walk.js';
 
-const terrain = createEarthTerrain(Uint8Array.from(readFileSync(earthTerrainAsset)).buffer);
+const terrain = createEarthTerrain(await unpackTerrain(readFileSync(earthTerrainAsset)));
 const earth = bodies.earth;
 const directionAt = (latitude, longitude) => terrain.directionAt(latitude, longitude, new Vector3());
 const closeTo = (actual, expected, tolerance) => assert.ok(

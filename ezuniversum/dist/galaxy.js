@@ -32,6 +32,10 @@ const ARM_LIGHT_RANGE = 8;
 const DUST_DEPTH_RANGE = 1.3;
 const NOISE_SIZE = 64;
 const NUCLEAR_CLUSTER_CORE_LY = 13;
+const BLUR_SECONDS = .4;
+const BLUR_SETTLE_SECONDS = .25;
+const LONGEST_BLUR_LY = 9000;
+const SHORTEST_BLUR_LY = .5;
 
 const galaxyNoise = `
   float hash(vec2 p) {
@@ -109,7 +113,7 @@ const milkyWaySample = `
   void sampleGalaxy(vec3 p, float stepLength, float footprint, out vec3 emission, out float extinction) {
     float radius = length(p.xz);
     float height = p.y;
-    vec4 disk = textureLod(map, p.xz * (0.5 / RADIUS) + 0.5, log2(max(footprint * mapTexels * (0.5 / RADIUS), 1.0)));
+    vec4 disk = mapLight(p.xz * (0.5 / RADIUS) + 0.5, log2(max(footprint * mapTexels * (0.5 / RADIUS), 1.0)));
     float clump = 0.35 + 1.3 * clumpNoise(p, 2400.0, 0.0, footprint);
     if (stepLength < 700.0) {
       float fine = clumpNoise(p, 310.0, 0.37, footprint);
@@ -133,8 +137,9 @@ const milkyWaySample = `
       clump *= mix(1.0, 0.4 + 1.2 * tiny, 1.0 - smoothstep(12.0, 50.0, stepLength));
     }
     float cluster = 1.0 / (1.0 + dot(p, p) / (CLUSTER_CORE * CLUSTER_CORE));
-    float ringOffset = (radius - 330.0) / 130.0;
-    float molecularRing = exp(-ringOffset * ringOffset) * profile(height, 60.0);
+    float ringWidth = max(130.0, nearbyBlur);
+    float ringOffset = (radius - 330.0) / ringWidth;
+    float molecularRing = exp(-ringOffset * ringOffset) * profile(height, max(60.0, nearbyBlur)) * 130.0 / ringWidth;
     emission += vec3(1.0, 0.84, 0.62) * (1.5 * exp(-radius / 500.0) * profile(height, 150.0))
       + vec3(1.0, 0.88, 0.74) * (0.17 * cluster * cluster * sqrt(cluster))
       + vec3(1.0, 0.42, 0.6) * (0.5 * molecularRing * clump);
@@ -161,7 +166,9 @@ const sampledMarch = sample => `
       vec3 emission;
       float extinction;
       float distance = start + jitter * stepLength;
-      sampleGalaxy(origin + direction * distance, stepLength, max(distance * pixelSpread, 0.25 * stepLength), emission, extinction);
+      nearbyBlur = max(travelBlur - distance, 0.0);
+      float footprint = max(max(distance * pixelSpread, 0.25 * stepLength), nearbyBlur);
+      sampleGalaxy(origin + direction * distance, stepLength, footprint, emission, extinction);
       float opticalDepth = extinction * stepLength;
       float absorbed = 1.0 - exp(-opticalDepth);
       light += transmittance * emission * (opticalDepth > 1e-4 ? absorbed / extinction : stepLength);
@@ -182,12 +189,15 @@ const volumeFragment = ({ radius, halfThickness, steps, march }) => `
   uniform float mapTexels;
   uniform float firstStep;
   uniform float insideSteps;
+  uniform float travelBlur;
   varying vec3 rayDirection;
   varying vec3 rayOrigin;
 
   const float RADIUS = ${radius.toFixed(1)};
   const float HALF_THICKNESS = ${halfThickness.toFixed(1)};
   const int STEPS = ${steps};
+
+  float nearbyBlur = 0.0;
 
   float profile(float height, float scale) {
     float q = height / scale;
@@ -221,8 +231,16 @@ const volumeFragment = ({ radius, halfThickness, steps, march }) => `
     return exit > entry;
   }
 
+  vec4 mapLight(vec2 uv, float level) {
+    if (nearbyBlur <= 0.0) return textureLod(map, uv, level);
+    return mix(textureLod(map, uv, floor(level)), textureLod(map, uv, floor(level) + 1.0), fract(level));
+  }
+
   float clumpNoise(vec3 p, float period, float offset, float footprint) {
-    return textureLod(clumps, p / period + offset, log2(max(footprint * ${NOISE_SIZE.toFixed(1)} / period, 1.0))).r;
+    vec3 cell = p / period + offset;
+    float level = log2(max(footprint * ${NOISE_SIZE.toFixed(1)} / period, 1.0));
+    if (nearbyBlur <= 0.0) return textureLod(clumps, cell, level).r;
+    return mix(textureLod(clumps, cell, floor(level)).r, textureLod(clumps, cell, floor(level) + 1.0).r, fract(level));
   }
 
   ${march}
@@ -458,6 +476,7 @@ export function createGalaxies(renderer, { center, sun, north, rotation, cloud, 
   const exposure = { value: 1 };
   const pixelSpread = { value: .001 };
   const pixelRatio = { value: 1 };
+  const travelBlur = { value: 0 };
   const clumps = createNoiseVolume(NOISE_SIZE);
   const volumeTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
   const starTarget = new THREE.WebGLRenderTarget(1, 1, { depthBuffer: false });
@@ -471,7 +490,7 @@ export function createGalaxies(renderer, { center, sun, north, rotation, cloud, 
     const insideSteps = { value: INSIDE_STEPS };
     const volume = fullScreenTriangle(new THREE.ShaderMaterial({
       uniforms: {
-        map: { value: target.texture }, clumps: { value: clumps }, fade, exposure, pixelSpread, firstStep, insideSteps, mapTexels: { value: mapSize }, ...uniforms,
+        map: { value: target.texture }, clumps: { value: clumps }, fade, exposure, pixelSpread, firstStep, insideSteps, travelBlur, mapTexels: { value: mapSize }, ...uniforms,
       },
       vertexShader: volumeVertex, fragmentShader: volumeFragment({ radius, halfThickness, steps, march }),
       depthTest: false, depthWrite: false,
@@ -553,8 +572,21 @@ export function createGalaxies(renderer, { center, sun, north, rotation, cloud, 
     volumeTarget.setSize(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
   }
 
+  const lastOffset = new THREE.Vector3();
+  let lastSpeed = 0;
+  let steadyBlur = 0;
+  function updateTravelBlur(seconds) {
+    if (!(seconds > 0)) return;
+    const speed = milkyWay.offset.distanceTo(lastOffset) / seconds;
+    lastOffset.copy(milkyWay.offset);
+    const sustained = Math.min(speed, lastSpeed) * BLUR_SECONDS;
+    lastSpeed = speed;
+    steadyBlur = Math.min(LONGEST_BLUR_LY, Math.max(sustained, steadyBlur * Math.exp(-seconds / BLUR_SETTLE_SECONDS)));
+    travelBlur.value = steadyBlur < SHORTEST_BLUR_LY ? 0 : steadyBlur;
+  }
+
   let skyFade = 1;
-  function update(observer, orientation) {
+  function update(observer, orientation, seconds) {
     const fromSunLy = observer.distanceTo(sun.position) / LIGHT_YEAR;
     modelFade = THREE.MathUtils.smoothstep(fromSunLy, GALAXY_FADE_START_LY, GALAXY_FADE_END_LY);
     skyFade = 1 - THREE.MathUtils.smoothstep(fromSunLy, SKY_FADE_START_LY, SKY_FADE_END_LY);
@@ -581,6 +613,7 @@ export function createGalaxies(renderer, { center, sun, north, rotation, cloud, 
       light += galaxy.lightAt(local.copy(offset).applyQuaternion(galaxy.inverse));
     }
     exposure.value = 1 / (1 + 2 * light);
+    updateTravelBlur(seconds);
   }
 
   function volumePixelAngle() {
@@ -602,9 +635,12 @@ export function createGalaxies(renderer, { center, sun, north, rotation, cloud, 
 
   function drawFace(faceCamera, faceSize) {
     pixelSpread.value = 2 / faceSize;
+    const screenBlur = travelBlur.value;
+    travelBlur.value = 0;
     clearTransparent(renderer, screenClearColor);
     renderer.render(volumeScene, faceCamera);
     renderer.render(scene, faceCamera);
+    travelBlur.value = screenBlur;
   }
 
   return {

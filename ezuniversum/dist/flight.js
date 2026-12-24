@@ -47,6 +47,12 @@ const STATION_APPROACH_SCALE = 6000;
 const STATION_ROUTE_MARGIN_KM = 250;
 const ARRIVAL_RING_STEPS = 12;
 const DEPARTURE_REACH = 2;
+const MIN_DETOUR_RADII = 1.35;
+const DEPARTURE_CLIMB_REACH = 4;
+const WIDER_DETOUR_RADII = [1.5, 2, 3];
+const DEPARTURE_CLIMB_TILTS = [0, 35 * Math.PI / 180, -35 * Math.PI / 180];
+const ROUTE_CHECK_STEP = 1 / 60;
+const MIN_DEPARTURE_CLIMB_SLOPE = .15;
 const MAX_MANUAL_SPEED = MAX_CRUISE_SPEED / 3600;
 export const atmosphereScales = Object.fromEntries(worldOrder.filter(key => worlds[key].atmosphere)
   .map(key => [key, worlds[key].atmosphere.scale]));
@@ -289,7 +295,7 @@ export function nearestBodyAt(position, terrains = null, contactBody = null, res
     }
   }
   let altitudeKm = surfaceDistanceKm;
-  if (nearest === contactBody) altitudeKm = 0;
+  if (nearest.landable && nearest === contactBody) altitudeKm = 0;
   else if (nearest.landable) {
     nearestOffset.subVectors(position, nearest.position);
     altitudeKm -= nearest.clearance + (terrainFor(terrains, nearest)?.heightAt(nearestOffset) ?? 0);
@@ -355,6 +361,25 @@ function legFractionRate(t, approachRatio) {
   return (-Math.log(approachRatio) * (approachRatio ** s) / (1 - approachRatio)) * rate;
 }
 
+const legMotion = { remaining: 1, fraction: 0, fractionRate: 0 };
+
+function legProgress(leg, t) {
+  if (leg.cruise) {
+    legMotion.fraction = cruiseFraction(t);
+    legMotion.remaining = 1 - legMotion.fraction;
+    legMotion.fractionRate = cruiseRate(t);
+    return legMotion;
+  }
+  const entryRate = leg.entryRate ?? 0;
+  const carried = entryRate * t * (1 - t) ** 6;
+  const carriedRate = entryRate * (1 - t) ** 5 * (1 - 7 * t);
+  const remaining = legRemaining(t, leg.approachRatio);
+  legMotion.remaining = remaining * (1 - carried);
+  legMotion.fraction = legFraction(t, leg.approachRatio) + remaining * carried;
+  legMotion.fractionRate = legFractionRate(t, leg.approachRatio) * (1 - carried) + remaining * carriedRate;
+  return legMotion;
+}
+
 const CRUISE_ACCELERATION_FRACTION = .08;
 const CRUISE_DECELERATION_START = .85;
 const CRUISE_DISTANCE = CRUISE_ACCELERATION_FRACTION / 2
@@ -415,6 +440,8 @@ export function createFlight(terrains = null) {
   let contactBody = null;
   let landingBody = null;
   let liftoffBody = null;
+  let climbingFrom = null;
+  let departingFrom = null;
   let surfaceElapsed = 0;
   let landingDuration = 0;
   let departureArmed = false;
@@ -432,7 +459,7 @@ export function createFlight(terrains = null) {
   function reset(start = 'earth', offset = null) {
     cancelCourse();
     contactBody = viewingBody = null;
-    landingBody = liftoffBody = null;
+    landingBody = liftoffBody = climbingFrom = null;
     departureArmed = false;
     heldRendezvous = null;
     const body = bodies[start === 'iss' ? 'earth' : start];
@@ -459,7 +486,7 @@ export function createFlight(terrains = null) {
 
   function holdAt(point, body) {
     cancelCourse();
-    contactBody = landingBody = liftoffBody = null;
+    contactBody = landingBody = liftoffBody = climbingFrom = null;
     departureArmed = false;
     heldRendezvous = null;
     position.copy(point);
@@ -483,7 +510,7 @@ export function createFlight(terrains = null) {
     const speed = seconds > 0 ? distance / seconds : Infinity;
     const assist = speed <= MAX_ASSISTED_LANDING_SPEED_KM_S;
     const lookahead = assist ? Math.max(distance, Math.min(MAX_LANDING_LOOKAHEAD_KM, speed * LANDING_LOOKAHEAD_SECONDS)) : distance;
-    const contact = firstContact(position, direction, lookahead, null, false, terrains);
+    const contact = firstContact(position, direction, lookahead, departingFrom, false, terrains);
     const landing = contact && (!thrusting || descentSine(direction, contact.body) >= MIN_POWERED_LANDING_DESCENT);
     if (assist && landing && contact.body.landable && contact.distance > 0) {
       landingBody = contact.body;
@@ -498,6 +525,7 @@ export function createFlight(terrains = null) {
     }
     if (!contact || contact.distance > distance || (!landing && contact.body.landable)) {
       position.addScaledVector(direction, distance);
+      if (departingFrom) clearDeparture();
       if (thrusting) {
         const body = nearestSurface();
         if (body) liftAboveSurface(body);
@@ -506,6 +534,16 @@ export function createFlight(terrains = null) {
     }
     position.addScaledVector(direction, contact.distance);
     settle(contact.body, thrusting);
+  }
+
+  function clearDeparture() {
+    if (surfaceGap(departingFrom) < 0) placeAtSurface(position, departingFrom);
+    if (route[0]?.final && !nearSurface(position, departingFrom)) departingFrom = null;
+  }
+
+  function nearSurface(point, body) {
+    const highest = body.radius + body.clearance + (terrainFor(terrains, body)?.maximumHeight ?? 0);
+    return point.distanceTo(body.position) < MIN_DETOUR_RADII * highest;
   }
 
   function descentSine(direction, body) {
@@ -593,6 +631,7 @@ export function createFlight(terrains = null) {
   function settle(body, thrusting) {
     placeAtSurface(position, body);
     contactBody = body;
+    climbingFrom = null;
     departureArmed = !thrusting;
     driveVelocity.set(0, 0, 0);
     driftVelocity.set(0, 0, 0);
@@ -613,7 +652,7 @@ export function createFlight(terrains = null) {
   }
 
   function beginLiftoff() {
-    liftoffBody = contactBody;
+    liftoffBody = climbingFrom = contactBody;
     contactBody = null;
     surfaceTravel.subVectors(position, liftoffBody.position).setLength(LIFTOFF_HEIGHT_KM);
     surfaceElapsed = 0;
@@ -629,6 +668,7 @@ export function createFlight(terrains = null) {
     surfaceElapsed += step;
     const progress = surfaceElapsed / LIFTOFF_SECONDS;
     assistedVelocity.copy(requestedVelocity).multiplyScalar(liftoffThrust((previous + progress) / 2));
+    if (climbingFrom) levelClimbOut(assistedVelocity);
     integrateDrive(assistedVelocity, step, responseRate);
     const rise = progress ** 3 * (2 - progress) - previous ** 3 * (2 - previous);
     displacement.addScaledVector(surfaceTravel, rise);
@@ -649,7 +689,7 @@ export function createFlight(terrains = null) {
   }
 
   function cancelCourse() {
-    destination = null;
+    destination = departingFrom = null;
     viewTurn.active = false;
     route = [];
     courseWarp = 0;
@@ -660,7 +700,17 @@ export function createFlight(terrains = null) {
     driveVelocity.clampLength(0, MAX_MANUAL_SPEED);
   }
 
-  function planLeg(start, targetBody, viewingRadius, approachScale = viewingRadius, reach = Infinity, stationBound = false) {
+  function abandonCourse() {
+    if (destination && driveVelocity.lengthSq()) {
+      courseTangent.copy(driveVelocity).normalize();
+      const targetGap = position.distanceTo(rendezvous?.position ?? destination.position) - (destination.radius ?? 0) - (destination.clearance ?? 0);
+      const targetLimit = Math.max(MIN_AUTO_THROTTLE_SPEED, targetGap / AUTO_THROTTLE_SECONDS);
+      driveVelocity.clampLength(0, Math.min(targetLimit, approachSpeedLimit(position, courseTangent, terrains)));
+    }
+    cancelCourse();
+  }
+
+  function planLeg(start, targetBody, viewingRadius, approachScale = viewingRadius, reach = Infinity, stationBound = false, detourRadii = MIN_DETOUR_RADII) {
     const inward = targetBody.position.clone().sub(start).normalize();
     if (!inward.lengthSq()) inward.set(0, 0, 1);
     const startDistance = start.distanceTo(targetBody.position);
@@ -670,7 +720,7 @@ export function createFlight(terrains = null) {
     const obstacle = firstContact(start, inward, Math.min(Math.abs(travel), reach), targetBody, false, terrains, stationBound ? STATION_ROUTE_MARGIN_KM : 0);
     if (obstacle) {
       const body = obstacle.body;
-      const orbitRadius = 1.35 * (body.radius + body.clearance);
+      const orbitRadius = detourRadii * (body.radius + body.clearance);
       normal.subVectors(start, body.position);
       const radius = normal.length();
       normal.normalize();
@@ -727,7 +777,8 @@ export function createFlight(terrains = null) {
         const outgoing = junctions[i];
         const firstControl = initial
           ? leg.start.clone().addScaledVector(initial, leg.duration / 3)
-          : leg.start.clone().lerp(leg.end, .3);
+          : leg.rise ? leg.start.clone().addScaledVector(leg.rise, .3 * leg.length)
+            : leg.start.clone().lerp(leg.end, .3);
         const lastControl = leg.end.clone().addScaledVector(outgoing, -leg.duration / 3);
         leg.curve = new CubicBezierCurve3(leg.start, firstControl, lastControl, leg.end);
         if (curveClearsBodies(leg.curve)) continue;
@@ -738,10 +789,49 @@ export function createFlight(terrains = null) {
       if (clear) {
         const final = legs.at(-1);
         final.entryRate = final.length > 0 ? junctions.at(-1).length() * final.duration / final.length : 0;
-        return;
+        return true;
       }
     }
-    throw new Error('Could not smooth the detour around ' + legs[0].obstacle.name);
+    return false;
+  }
+
+  function planClimb(body, radii, tilt, target) {
+    const rise = position.clone().sub(body.position);
+    const radius = radii * Math.max(rise.length(), body.radius + body.clearance);
+    rise.normalize();
+    const side = target.position.clone().sub(position).normalize().cross(rise);
+    if (side.lengthSq() < 1e-6) side.set(Math.abs(rise.y) < .9 ? 0 : 1, Math.abs(rise.y) < .9 ? 1 : 0, 0).cross(rise);
+    const start = position.clone();
+    const end = rise.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(side.normalize(), Math.sin(tilt))
+      .multiplyScalar(radius).add(body.position);
+    return { start, end, length: end.distanceTo(start), elapsed: 0, final: false, obstacle: body, approachRatio: 1, rise };
+  }
+
+  function swingBlocker(leg, reach) {
+    const start = leg.start;
+    const departed = leg.startsTrip ? celestialBodies.find(body => nearSurface(start, body)) : null;
+    const departedRadius = departed ? start.distanceTo(departed.position) : 0;
+    const previous = start.clone();
+    const point = new Vector3();
+    const direction = new Vector3();
+    const steps = Math.ceil(leg.duration / ROUTE_CHECK_STEP);
+    for (let i = 1; i <= steps; i++) {
+      const elapsed = leg.duration * i / steps;
+      const progress = legProgress(leg, Math.min(1, elapsed / leg.approachDuration));
+      swingPoint(leg, swingFractionAt(leg, elapsed), progress, point);
+      const travelled = point.distanceTo(start);
+      if (travelled > reach) return null;
+      if (departed) {
+        const radius = point.distanceTo(departed.position);
+        const climbed = radius - departedRadius;
+        if (radius < MIN_DETOUR_RADII * departedRadius && climbed < MIN_DEPARTURE_CLIMB_SLOPE * travelled) return departed;
+      }
+      const length = direction.subVectors(point, previous).length();
+      const contact = length ? firstContact(previous, direction.divideScalar(length), length, null, false, terrains) : null;
+      if (contact) return contact.body;
+      previous.copy(point);
+    }
+    return null;
   }
 
   function addSunlitSwing(leg, body) {
@@ -850,30 +940,25 @@ export function createFlight(terrains = null) {
     leg.swingSpan = Math.max(leg.swingSpan, leg.duration - leg.swingFrom);
   }
 
-  function startCourse(body, viewingRadius = body.radius * 2.8, alignmentAngle = 0, movingApproach = null, sitePosition = null, departure = null, minimumTravel = 0, arrival = {}) {
+  function planRoute({ body, target, viewingRadius, movingApproach, sitePosition, departure, minimumTravel, arrival, crossesSystems, reach }, detourRadii = MIN_DETOUR_RADII, climb = null) {
     const legs = [];
-    const target = sitePosition ? { position: sitePosition } : movingApproach ?? body;
-    const departureSystem = systemAt(position);
-    const crossesSystems = !departure && (movingApproach || celestialBodies.includes(body)) && departureSystem !== systemAnchorOf(movingApproach ? bodies.earth : body);
-    const departureExtent = bodiesBySystem.get(departureSystem)
-      .reduce((farthest, neighbor) => Math.max(farthest, position.distanceTo(neighbor.position)), 0);
-    const reach = crossesSystems ? Math.min(DEPARTURE_REACH * departureExtent, position.distanceTo(target.position) / 2) : Infinity;
-    if (crossesSystems && sitePosition) arrival = { siteOffset: arrival.siteOffset ?? sitePosition.clone().sub(body.position) };
     let start = position.clone();
     let weight = 0;
     let routeLength = 0;
-    for (let i = 0; i < 32; i++) {
-      const leg = planLeg(start, target, viewingRadius, Math.max(viewingRadius, body.radius ?? 0), reach, !!movingApproach);
-      leg.startsTrip = i === 0;
+    const addLeg = leg => {
+      leg.startsTrip = !legs.length;
       leg.duration = Math.max(1, Math.cbrt(leg.length));
       weight += leg.duration;
       routeLength += leg.length;
       legs.push(leg);
-      if (leg.final) break;
       start = leg.end;
+    };
+    if (climb) addLeg(climb);
+    while (legs.length < 32 && !legs.at(-1)?.final) {
+      addLeg(planLeg(start, target, viewingRadius, Math.max(viewingRadius, body.radius ?? 0), reach, !!movingApproach, detourRadii));
     }
     const finalLeg = legs.at(-1);
-    if (!finalLeg.final) throw new Error('Could not find a clear route to ' + body.name);
+    if (!finalLeg.final) return { blocker: finalLeg.obstacle };
     if (crossesSystems) planSystemArrival(finalLeg, body, viewingRadius, movingApproach, arrival);
     else if (movingApproach) finalLeg.approachStart = movingApproach.position.clone();
     else if (!sitePosition) addSunlitSwing(finalLeg, body);
@@ -885,7 +970,6 @@ export function createFlight(terrains = null) {
     }
     let approachDuration = Math.max(minimumTravel,
       departure?.duration ?? MIN_TRIP_DURATION + (MAX_TRIP_DURATION - MIN_TRIP_DURATION) * distanceFraction);
-    courseElapsed = 0;
     let maneuverTime = 0;
     if (legs.length > 1) {
       let detourTurn = 0;
@@ -904,7 +988,7 @@ export function createFlight(terrains = null) {
     if (!finalLeg.cruise && finalLeg.approachRatio < 1) {
       finalLeg.duration = Math.max(finalLeg.duration, LOG_APPROACH_PEAK * -Math.log(finalLeg.approachRatio) / MAX_APPROACH_ZOOM_RATE);
     }
-    if (legs.length > 1) shapeDetours(legs);
+    if (legs.length > 1 && !shapeDetours(legs)) return { blocker: legs[0].obstacle };
     for (const leg of legs) {
       let peakRate = 0;
       for (let i = 1; i < 64; i++) {
@@ -912,7 +996,46 @@ export function createFlight(terrains = null) {
       }
       leg.peakSpeed = leg.length * peakRate / leg.duration;
     }
-    if (finalLeg.turn) scheduleSwing(finalLeg);
+    if (finalLeg.turn) {
+      scheduleSwing(finalLeg);
+      const blocker = swingBlocker(finalLeg, reach);
+      if (blocker) return { blocker };
+    }
+    return { legs };
+  }
+
+  function chooseRoute(trip) {
+    const direct = planRoute(trip);
+    if (direct.legs) return direct.legs;
+    const { blocker } = direct;
+    const climbsFrom = [celestialBodies.find(body => nearSurface(position, body))];
+    if (blocker !== climbsFrom[0] && position.distanceTo(blocker.position) < DEPARTURE_CLIMB_REACH * (blocker.radius + blocker.clearance)) climbsFrom.push(blocker);
+    for (const body of climbsFrom) {
+      if (!body) continue;
+      for (const radii of WIDER_DETOUR_RADII) {
+        for (const tilt of DEPARTURE_CLIMB_TILTS) {
+          const { legs } = planRoute(trip, radii, planClimb(body, radii, tilt, trip.target));
+          if (legs) return legs;
+        }
+      }
+    }
+    for (const radii of WIDER_DETOUR_RADII) {
+      const { legs } = planRoute(trip, radii);
+      if (legs) return legs;
+    }
+    throw new Error('No clear route to ' + trip.body.name);
+  }
+
+  function startCourse(body, viewingRadius = body.radius * 2.8, alignmentAngle = 0, movingApproach = null, sitePosition = null, departure = null, minimumTravel = 0, arrival = {}) {
+    const target = sitePosition ? { position: sitePosition } : movingApproach ?? body;
+    const departureSystem = systemAt(position);
+    const crossesSystems = !departure && (movingApproach || celestialBodies.includes(body)) && departureSystem !== systemAnchorOf(movingApproach ? bodies.earth : body);
+    const departureExtent = bodiesBySystem.get(departureSystem)
+      .reduce((farthest, neighbor) => Math.max(farthest, position.distanceTo(neighbor.position)), 0);
+    const reach = crossesSystems ? Math.min(DEPARTURE_REACH * departureExtent, position.distanceTo(target.position) / 2) : Infinity;
+    if (crossesSystems && sitePosition) arrival = { siteOffset: arrival.siteOffset ?? sitePosition.clone().sub(body.position) };
+    const legs = chooseRoute({ body, target, viewingRadius, movingApproach, sitePosition, departure, minimumTravel, arrival, crossesSystems, reach });
+    const finalLeg = legs.at(-1);
     if (legs[0].curve) heading.subVectors(legs[0].curve.v1, position).normalize();
     else if (finalLeg.cruise) heading.copy(finalLeg.direction);
     else {
@@ -920,17 +1043,19 @@ export function createFlight(terrains = null) {
       heading.copy(courseTangent.lengthSq() > 1e-12 ? courseTangent.normalize() : finalLeg.end.clone().sub(position).normalize());
     }
     const turnAngle = typeof alignmentAngle === 'function' ? alignmentAngle(heading) : alignmentAngle;
+    courseElapsed = 0;
     alignmentDuration = turnAngle < .05 ? 0
       : Math.max(MIN_ALIGNMENT_SECONDS, QUINTIC_PEAK_RATE * Math.min(turnAngle, Math.PI) / MAX_GUIDED_TURN_RATE);
     courseDuration = alignmentDuration + legs.reduce((total, leg) => total + leg.duration, 0);
     route = legs;
     destination = body;
+    departingFrom = celestialBodies.find(place => nearSurface(position, place)) ?? null;
     viewTurn.active = false;
     rendezvous = movingApproach;
     heldRendezvous = null;
     rendezvousAlignment = 0;
     contactBody = viewingBody = null;
-    landingBody = liftoffBody = null;
+    landingBody = liftoffBody = climbingFrom = null;
     departureArmed = false;
     courseWarp = 0;
     swingAngularVelocity.set(0, 0, 0);
@@ -938,20 +1063,30 @@ export function createFlight(terrains = null) {
     driftVelocity.set(0, 0, 0);
   }
 
-  function followSwing(leg, remaining, fraction, fractionRate, approachDuration) {
-    const swing = Math.min(1, Math.max(0, leg.elapsed - leg.swingFrom) / leg.swingSpan);
+  function swingFractionAt(leg, elapsed) {
+    return Math.min(1, Math.max(0, elapsed - leg.swingFrom) / leg.swingSpan);
+  }
+
+  function swingPoint(leg, swing, { remaining, fraction }, result) {
+    const radius = leg.endRadius + (leg.startRadius - leg.endRadius) * remaining;
+    arcDirection.copy(leg.from).applyQuaternion(partialTurn.identity().slerp(leg.turn, plateauFraction(swing, SWING_RAMP)));
+    if (leg.polar && fraction < .5) {
+      return result.subVectors(arcDirection, leg.from).multiplyScalar(radius)
+        .addScaledVector(leg.from, (leg.endRadius - leg.startRadius) * fraction).add(leg.start);
+    }
+    return result.copy(arcDirection).multiplyScalar(radius).add(leg.center);
+  }
+
+  function followSwing(leg, progress, approachDuration) {
+    const { remaining, fractionRate } = progress;
+    const swing = swingFractionAt(leg, leg.elapsed);
     const angularSpeed = leg.angle * plateauRate(swing, SWING_RAMP) / leg.swingSpan;
     const radius = leg.endRadius + (leg.startRadius - leg.endRadius) * remaining;
     viewTurn.progress = plateauFraction(swing, SWING_RAMP);
     viewTurn.base.copy(leg.from).negate();
     viewTurn.turn.copy(leg.turn);
     viewTurn.active = true;
-    partialTurn.identity().slerp(leg.turn, viewTurn.progress);
-    arcDirection.copy(leg.from).applyQuaternion(partialTurn);
-    if (leg.polar && fraction < .5) {
-      displacement.subVectors(arcDirection, leg.from).multiplyScalar(radius)
-        .addScaledVector(leg.from, (leg.endRadius - leg.startRadius) * fraction).add(leg.start).sub(position);
-    } else displacement.copy(arcDirection).multiplyScalar(radius).add(leg.center).sub(position);
+    swingPoint(leg, swing, progress, displacement).sub(position);
     swingAngularVelocity.copy(leg.axis).multiplyScalar(angularSpeed);
     driveVelocity.crossVectors(leg.axis, arcDirection).multiplyScalar(radius * angularSpeed)
       .addScaledVector(arcDirection, (leg.endRadius - leg.startRadius) * fractionRate / approachDuration);
@@ -996,17 +1131,11 @@ export function createFlight(terrains = null) {
       if (leg.duration - leg.elapsed < 1e-9) leg.elapsed = leg.duration;
       const approachDuration = leg.approachDuration ?? leg.duration;
       const t = Math.min(1, leg.elapsed / approachDuration);
-      const entryRate = leg.entryRate ?? 0;
-      const remaining = leg.cruise ? 1 - cruiseFraction(t)
-        : legRemaining(t, leg.approachRatio) - entryRate * t * (1 - t) ** 6;
-      const fraction = leg.cruise ? cruiseFraction(t)
-        : legFraction(t, leg.approachRatio) + entryRate * t * (1 - t) ** 6;
-      const fractionRate = leg.cruise ? cruiseRate(t)
-        : legFractionRate(t, leg.approachRatio) + entryRate * (1 - t) ** 5 * (1 - 7 * t);
+      const { remaining, fraction, fractionRate } = legProgress(leg, t);
       if (leg.curve) {
         followDetour(leg, t, approachDuration);
       } else if (leg.turn) {
-        followSwing(leg, remaining, fraction, fractionRate, approachDuration);
+        followSwing(leg, legMotion, approachDuration);
       } else {
         if (fraction < .5) displacement.subVectors(leg.end, leg.start).multiplyScalar(fraction).add(leg.start).sub(position);
         else displacement.subVectors(leg.start, leg.end).multiplyScalar(remaining).add(leg.end).sub(position);
@@ -1079,6 +1208,7 @@ export function createFlight(terrains = null) {
       beginLiftoff();
     }
     const responseRate = thrusting ? 4.8 : 7.5;
+    if (!thrusting && !liftoffBody) climbingFrom = null;
     if (liftoffBody) seconds = advanceLiftoff(requestedVelocity, seconds, responseRate, thrusting);
     const requestedSpeed = Math.sqrt(requestedSpeedSquared);
     while (seconds > 0) {
@@ -1113,9 +1243,20 @@ export function createFlight(terrains = null) {
     driveVelocity.lerp(requestedVelocity, velocityBlend);
   }
 
+  function levelClimbOut(requestedVelocity) {
+    const holdBody = climbingFrom;
+    const sinkSpeed = descentSine(requestedVelocity, holdBody);
+    if (sinkSpeed < MIN_POWERED_LANDING_DESCENT * requestedVelocity.length()) climbingFrom = null;
+    if (sinkSpeed > 0) requestedVelocity.addScaledVector(normal, sinkSpeed);
+    const climbSpeed = driveVelocity.dot(normal);
+    if (climbSpeed < 0) driveVelocity.addScaledVector(normal, -climbSpeed);
+    return holdBody;
+  }
+
   function advanceManual(requestedVelocity, seconds, responseRate, thrusting) {
+    const climbBody = climbingFrom ? levelClimbOut(requestedVelocity) : null;
     integrateDrive(requestedVelocity, seconds, responseRate);
-    const holdBody = thrusting ? altitudeHoldBody(requestedVelocity) : null;
+    const holdBody = thrusting ? climbBody ?? altitudeHoldBody(requestedVelocity) : null;
     applyGravity(seconds / 2, holdBody);
     settleSurfaceDrift(seconds);
     displacement.addScaledVector(driftVelocity, seconds);
@@ -1131,7 +1272,7 @@ export function createFlight(terrains = null) {
 
   reset();
   return {
-    position, advance, reset, shiftOrigin, holdAt, matchMotion, releaseViewingHold, startCourse, cancelCourse, releaseThrust, heading, driveVelocity, driftVelocity, swingAngularVelocity,
+    position, advance, reset, shiftOrigin, holdAt, matchMotion, releaseViewingHold, startCourse, cancelCourse: abandonCourse, releaseThrust, heading, driveVelocity, driftVelocity, swingAngularVelocity,
     get destination() { return destination; },
     get viewingBody() { return viewingBody; },
     get contactBody() { return contactBody; },

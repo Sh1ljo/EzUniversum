@@ -20,12 +20,15 @@ export function surfaceRotation(baseRotation, period, freezeAltitude) {
     const holdAltitude = Math.max(freezeAltitude, radius * surfaceHoldFraction);
     const spin = Math.max(0, Math.min(1, (altitude - holdAltitude) / (radius * surfaceHoldFraction)));
     if (!period || !spin || !seconds) return;
-    const angle = seconds * spin * spin * (3 - 2 * spin) * turn / period;
+    rotateAboutPole(seconds * spin * spin * (3 - 2 * spin) * turn / period);
+  }
+
+  function rotateAboutPole(angle) {
     rotation.multiply(turnAroundPole.setFromAxisAngle(spinAxis, angle)).normalize();
     inverseRotation.copy(rotation).invert();
   }
 
-  return { rotation, inverseRotation, resetRotation, advanceRotation };
+  return { rotation, inverseRotation, resetRotation, advanceRotation, rotateAboutPole, spins: !!period };
 }
 
 export function surfaceContact(heightAt) {
@@ -35,7 +38,7 @@ export function surfaceContact(heightAt) {
     if (point.length() <= radius + heightAt(point)) return from;
     let previous = from;
     while (previous < to) {
-      const stepKm = previous < 20 ? .25 : 3;
+      const stepKm = previous < 20 ? .25 : Math.max(3, previous * Number.EPSILON);
       const distance = Math.min(previous + stepKm, to);
       point.copy(relative).addScaledVector(direction, distance);
       if (point.length() > radius + heightAt(point)) {

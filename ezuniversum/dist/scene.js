@@ -8,6 +8,8 @@ import { createGalaxies } from './galaxy.js';
 import { createShip, shipModelKmPerUnit } from './ship.js';
 import { createSurfaceMesh } from './surface-mesh.js';
 import { crossRotation, crossSpanKm, detailSpanKm, rockyKeys } from './rocky-terrain.js';
+import { createDownloadGroup, download, reportLoad } from './downloads.js';
+import { createResolutionGovernor } from './resolution-governor.js';
 import { detailTexture, detailVolume, layerSpansKm } from './ground-detail.js';
 import { cloudFragment, globeMapping, groundTilesPerKm, skyFragment, skyVertex, terrainFragment, terrainVertex, waveDriftKmPerSecond, waveSpansKm } from './terrain-shaders.js';
 import { createCometEffects } from './comet.js';
@@ -65,7 +67,7 @@ const atmosphereFragment = `
     float backlight = pow(max(dot(v, -lightDirection), 0.0), 6.0);
     float dayWeight = 0.48 * lit;
     float duskWeight = dusk * (0.32 + 0.8 * backlight);
-    float shell = 1.0 - smoothstep(0.03, 0.33, rim);
+    float shell = 1.7 * pow(min(rim / 0.24, 1.0), 2.5) * (1.0 - smoothstep(0.24, 0.45, rim));
     vec3 glow = (dayGlow * dayWeight + duskGlow * duskWeight) / max(dayWeight + duskWeight, 1e-4);
     float opacity = min(1.0, (dayWeight + duskWeight) * shell * glowStrength);
     gl_FragColor = vec4(glow, opacity);
@@ -388,7 +390,10 @@ function createRingField(body, ringMap, polarRatio, tilt, sunward) {
 
 const DETAIL_ROWS_PER_FRAME = 128;
 const BLACK_HOLE_DISK_TILT = THREE.MathUtils.degToRad(50);
+const SPACE_COLOR = 0x03050b;
 const MAX_CORONA_DISTANCE_KM = 2000 * ASTRONOMICAL_UNIT;
+const NIGHT_FILL = .3;
+const NIGHT_FILL_SECONDS = 1.5;
 
 export async function createScene(viewport, terrains) {
   const earthTerrain = terrains.get(bodies.earth);
@@ -400,7 +405,7 @@ export async function createScene(viewport, terrains) {
   const minPixelRatio = Math.min(maxPixelRatio, .6);
   renderer.setPixelRatio(maxPixelRatio);
   renderer.autoClear = false;
-  renderer.setClearColor(0x03050b);
+  renderer.setClearColor(SPACE_COLOR);
 
   const scene = new THREE.Scene();
   const sky = new THREE.Scene();
@@ -414,7 +419,6 @@ export async function createScene(viewport, terrains) {
   });
   const worldCameras = [camera, skyCamera, galaxy.camera];
   const shipCamera = new THREE.PerspectiveCamera(42, 1, .012, 30);
-  const reportLoad = (fraction, stage) => document.dispatchEvent(new CustomEvent('loadprogress', { detail: { fraction, stage } }));
   const yieldToBrowser = () => new Promise(resolve => {
     const channel = new MessageChannel();
     channel.port1.onmessage = () => resolve();
@@ -423,19 +427,25 @@ export async function createScene(viewport, terrains) {
   const safariVersion = /Version\/(\d+).*Safari/.exec(navigator.userAgent)?.[1];
   const firefoxVersion = /Firefox\/(\d+)/.exec(navigator.userAgent)?.[1];
   const decodesOffThread = typeof createImageBitmap !== 'undefined' && !(safariVersion < 17) && !(firefoxVersion < 98);
-  const textureLoader = decodesOffThread
-    ? new THREE.ImageBitmapLoader().setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none' })
-    : new THREE.TextureLoader();
-  async function loadMap(name, colorSpace = THREE.SRGBColorSpace) {
+  const textureLoader = new THREE.TextureLoader();
+  async function decodeOnMainThread(image) {
+    const imageUrl = URL.createObjectURL(image);
+    try {
+      return await textureLoader.loadAsync(imageUrl);
+    } finally {
+      URL.revokeObjectURL(imageUrl);
+    }
+  }
+  async function loadMap(name, colorSpace = THREE.SRGBColorSpace, onShare) {
     let map;
     try {
-      const loaded = await textureLoader.loadAsync(new URL('./assets/' + name, import.meta.url).href);
+      const image = await download(new URL('./assets/' + name, import.meta.url), onShare);
       if (decodesOffThread) {
-        map = new THREE.Texture(loaded);
+        map = new THREE.Texture(await createImageBitmap(image, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }));
         map.flipY = false;
         map.needsUpdate = true;
       } else {
-        map = loaded;
+        map = await decodeOnMainThread(image);
       }
     } catch (error) {
       throw new Error('Could not load scene texture ' + name, { cause: error });
@@ -444,15 +454,8 @@ export async function createScene(viewport, terrains) {
     map.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
     return map;
   }
-  let texturesLoaded = 0;
-  let texturesRequested = 0;
-  const texture = async (name, colorSpace) => {
-    texturesRequested++;
-    const map = await loadMap(name, colorSpace);
-    texturesLoaded++;
-    reportLoad(.05 + .35 * texturesLoaded / texturesRequested, 'Loading textures');
-    return map;
-  };
+  const trackTexture = createDownloadGroup('Loading textures', .35, .72);
+  const texture = (name, colorSpace) => loadMap(name, colorSpace, trackTexture());
   const texturedPlanetKeys = worldOrder.filter(key => key !== 'earth' && catalog[key].orbit && !catalog[key].lockedTo);
   const lockedKeys = worldOrder.filter(key => catalog[key].parent || catalog[key].lockedTo);
   const compactMaps = Math.min(viewport.clientWidth, viewport.clientHeight) <= 600
@@ -460,7 +463,7 @@ export async function createScene(viewport, terrains) {
   const streamsDetailMaps = !compactMaps && decodesOffThread;
   const globeTexture = key => texture((!compactMaps && !streamsDetailMaps && catalog[key].detailMap) || mapFile(key));
   let earthDay, earthNight, clouds, ringMap, planetMaps, lockedMaps, groundMaps;
-  reportLoad(.05, 'Loading textures');
+  reportLoad(.35, 'Loading textures');
   try {
     [earthDay, earthNight, clouds, ringMap, ...planetMaps] = await Promise.all([
       globeTexture('earth'), texture(worldAsset('earth', 'night.jpg')), texture(worldAsset('earth', 'clouds.jpg'), THREE.NoColorSpace),
@@ -475,7 +478,7 @@ export async function createScene(viewport, terrains) {
     renderer.dispose();
     throw error;
   }
-  reportLoad(.42, 'Building the scene');
+  reportLoad(.73, 'Building the scene');
   await yieldToBrowser();
   const stars = createStarPoints();
   const galacticCenter = new THREE.Vector3().subVectors(bodies['sgr-a'].position, bodies.sun.position).normalize();
@@ -526,7 +529,7 @@ export async function createScene(viewport, terrains) {
       surfaceFooting: { value: new THREE.Vector3() }, footingDirection: { value: new THREE.Vector3() },
       footingCube: { value: surface.footing }, terrainLod: { value: surface.lod },
       terrainBasis: { value: new THREE.Matrix3() }, grainOrigin: { value: new THREE.Vector3() },
-      dayMap: { value: dayMap }, groundMap: { value: groundMap }, lightDirection: { value: sunward },
+      dayMap: { value: dayMap }, groundMap: { value: groundMap }, lightDirection: { value: sunward }, nightFill: { value: 0 },
       haze: { value: new THREE.Vector3(...(body.haze ?? [0, 0, 0])) },
       reliefMap: { value: reliefTexture(globe, false, body.radius) }, elevationOffset: { value: globe.elevationOffset },
       detailVolume: { value: detailTexture(ground.volume) }, detailHeightRange: { value: ground.volume.heightRange },
@@ -875,7 +878,7 @@ export async function createScene(viewport, terrains) {
   beacons.renderOrder = 2;
   scene.add(beacons);
 
-  reportLoad(.5, 'Building the Pathfinder');
+  reportLoad(.75, 'Building the Pathfinder');
   await yieldToBrowser();
   const ship = createShip(renderer);
   const shipRig = new THREE.Group();
@@ -938,25 +941,31 @@ export async function createScene(viewport, terrains) {
   galaxy.bake();
   const uploads = [earthDay, earthNight, clouds, ringMap, ...planetMaps, ...lockedMaps, ...groundMaps, ...rockyMaps, ...detailTextures, ...ship.textures, ...galaxy.textures];
   for (let i = 0; i < uploads.length; i++) {
-    reportLoad(.58 + .3 * i / uploads.length, 'Uploading textures');
+    reportLoad(.77 + .15 * i / uploads.length, 'Uploading textures');
     await yieldToBrowser();
     renderer.initTexture(uploads[i]);
   }
-  reportLoad(.9, 'Compiling shaders');
+  reportLoad(.92, 'Compiling shaders');
   await yieldToBrowser();
   const offscreenTargets = [...galaxy.targets, lensTargets.screen, lensTargets.background];
   for (const target of offscreenTargets) renderer.setRenderTarget(target);
   const offscreenCompiles = [sky, galaxy.volumeScene, galaxy.scene, galaxy.compositeScene]
     .map(content => renderer.compileAsync(content, galaxy.camera));
   renderer.setRenderTarget(null);
-  await Promise.all([
+  const compiles = [
     ...offscreenCompiles,
     renderer.compileAsync(sky, skyCamera),
     renderer.compileAsync(galaxy.compositeScene, galaxy.camera),
     ...blackHoles.map(({ lens }) => renderer.compileAsync(lens.lensScene, camera)),
     renderer.compileAsync(scene, camera),
     renderer.compileAsync(shipScene, shipCamera),
-  ]);
+  ];
+  let compiled = 0;
+  await Promise.all(compiles.map(async (compile) => {
+    await compile;
+    compiled++;
+    reportLoad(.92 + .07 * compiled / compiles.length, 'Compiling shaders');
+  }));
   galaxy.draw();
   for (const { lens } of blackHoles) {
     renderer.setRenderTarget(lensTargets.screen);
@@ -967,21 +976,11 @@ export async function createScene(viewport, terrains) {
   }
   renderer.clear();
 
-  let sampledTime = 0;
-  let sampledFrames = 0;
-  let slowSamples = 0;
+  const sampleFrame = createResolutionGovernor(maxPixelRatio, minPixelRatio);
   function adjustResolution(dt) {
-    if (dt <= 0 || dt >= .25) return;
-    sampledTime += dt;
-    sampledFrames++;
-    if (sampledTime < 1) return;
-    const framesPerSecond = sampledFrames / sampledTime;
-    sampledTime = sampledFrames = 0;
-    slowSamples = framesPerSecond < 50 ? slowSamples + 1 : 0;
-    const pixelRatio = renderer.getPixelRatio();
-    if (slowSamples < 2 || pixelRatio <= minPixelRatio) return;
-    slowSamples = 0;
-    renderer.setPixelRatio(Math.max(minPixelRatio, pixelRatio * .85));
+    const pixelRatio = sampleFrame(dt);
+    if (pixelRatio === null) return;
+    renderer.setPixelRatio(pixelRatio);
     resize();
   }
 
@@ -1061,6 +1060,25 @@ export async function createScene(viewport, terrains) {
     expectedWorld = key;
   }
 
+  let filledNight = null;
+  let fadingNight = null;
+
+  function fillNight(key) {
+    const next = key ? planets[key].material.uniforms.nightFill : null;
+    if (next === filledNight) return;
+    if (fadingNight && fadingNight !== next) fadingNight.value = 0;
+    fadingNight = filledNight;
+    filledNight = next;
+  }
+
+  function fadeNightFill(dt) {
+    const change = NIGHT_FILL * dt / NIGHT_FILL_SECONDS;
+    if (filledNight && filledNight.value < NIGHT_FILL) filledNight.value = Math.min(NIGHT_FILL, filledNight.value + change);
+    if (!fadingNight) return;
+    fadingNight.value = Math.max(0, fadingNight.value - change);
+    if (!fadingNight.value) fadingNight = null;
+  }
+
   async function streamDetailMap(world) {
     const detail = { map: null, pixels: null, uploadedRows: 0 };
     world.detail = detail;
@@ -1118,6 +1136,28 @@ export async function createScene(viewport, terrains) {
     }
     if (uploading) uploadDetailRows(uploading);
   }
+
+  function restartDetailUploads() {
+    for (const { detail } of streamedWorlds) {
+      if (!detail?.map || detail.map.source.dataReady) continue;
+      renderer.initTexture(detail.map);
+      detail.uploadedRows = 0;
+    }
+  }
+
+  const contextNotice = document.createElement('p');
+  contextNotice.className = 'context-notice panel';
+  contextNotice.setAttribute('role', 'status');
+  viewport.append(contextNotice);
+  canvas.addEventListener('webglcontextlost', () => {
+    contextNotice.textContent = 'The graphics driver stopped the 3D view. It should return in a moment. If it does not, reload the page.';
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    renderer.setClearColor(SPACE_COLOR);
+    galaxy.bake();
+    restartDetailUploads();
+    contextNotice.textContent = '';
+  });
 
   function updateBeacons() {
     const pixelsPerRadian = height / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -1262,7 +1302,7 @@ export async function createScene(viewport, terrains) {
       const overhead = Math.min(1, 8 * depth * Math.exp(-Math.max(height, 0) / uniforms.airScaleKm.value));
       daylightGlare = Math.max(daylightGlare, 2.2 * overhead * THREE.MathUtils.smoothstep(upward.dot(sunward), -.16, .1));
     }
-    galaxy.update(observer, camera.quaternion);
+    galaxy.update(observer, camera.quaternion, dt);
     stars.visible = daylightGlare < 2.2 && galaxy.skyFade > 0;
     stars.material.uniforms.fade.value = galaxy.skyFade;
     stars.material.uniforms.glare.value = Math.max(daylightGlare,
@@ -1273,6 +1313,7 @@ export async function createScene(viewport, terrains) {
     lastDrawSeconds = seconds;
     earth.quaternion.copy(earthTerrain.rotation);
     updateWorlds(seconds);
+    fadeNightFill(dt);
     sunTime.value = seconds % 3600;
     const radiansPerPixel = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / (height * renderer.getPixelRatio());
     for (const { lens } of blackHoles) lens.update(seconds, camera, radiansPerPixel);
@@ -1324,6 +1365,7 @@ export async function createScene(viewport, terrains) {
     for (const ringField of ringFields) ringField.update(observer);
     cometEffects.update(seconds, dt, camera, height / 2 / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), renderer.getPixelRatio());
     for (const { lens } of blackHoles) lens.renderBackground(renderer, galaxy);
+    renderer.setClearColor(SPACE_COLOR);
     renderer.clear();
     const lensing = blackHoles.find(({ lens }) => lens.active)?.lens;
     if (lensing) {
@@ -1404,7 +1446,7 @@ export async function createScene(viewport, terrains) {
     const body = bodies[key];
     return (body.rings?.outer ?? body.accretionDisk?.outer ?? (key === 'halley' ? 11.5 : body.radius)) / Math.sin(halfAngle);
   }
-  return { draw, loadStation, expectWorld, marker, pointMarker, dockingAim, viewingRadius };
+  return { draw, loadStation, expectWorld, fillNight, marker, pointMarker, dockingAim, viewingRadius };
 }
 
 export function screenBearing(cameraPoint, projection, width, height, bearing = {}) {
@@ -1419,8 +1461,9 @@ export function screenBearing(cameraPoint, projection, width, height, bearing = 
     dy = -cameraPoint.y * height / 2;
   }
   const marginX = width <= 640 ? 48 : 67;
-  const scale = Math.max(Math.abs(dx) / (width / 2 - marginX), Math.abs(dy) / (height / 2 - 36));
-  if (bearing.behind || scale > 1) {
+  const scale = Math.max(Math.abs(dx) / (width / 2 - marginX), Math.abs(dy) / (height / 2 - 76));
+  bearing.atEdge = bearing.behind || scale > 1;
+  if (bearing.atEdge) {
     bearing.x = width / 2 + dx / scale;
     bearing.y = height / 2 + dy / scale;
     bearing.angle = Math.atan2(dy, dx);

@@ -7,6 +7,8 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from terrain_codec import pack_terrain
+
 
 dist = Path(__file__).resolve().parents[1] / "dist"
 colors = {
@@ -220,7 +222,7 @@ def build_world(key, world, directory, output):
             rgb = np.clip(shade[:, :, None] * color, 0, 255).astype("uint8")
             Image.fromarray(rgb).save(staging / "surface.jpg", quality=90)
         ground.save(staging / "ground.jpg", quality=89)
-        packed.astype(">u2").tofile(staging / "terrain.bin")
+        (staging / "terrain.bin").write_bytes(pack_terrain(packed))
         for asset in staging.iterdir():
             asset.replace(output / asset.name)
 

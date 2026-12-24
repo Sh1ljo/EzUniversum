@@ -304,7 +304,8 @@ const articles = {
           ['Distance from Sun', '227.9 million km (1.52 AU)'],
           ['Orbital period (year)', '687.0 Earth days'],
           ['Orbital speed', '24.07 km/s'],
-          ['Rotation period (sol)', '24 h 37 min'],
+          ['Rotation period', '24 h 37 min'],
+          ['Solar day (sol)', '24 h 40 min'],
           ['Light travel from Sun', '12 min 40 sec'],
         ],
       },
@@ -320,8 +321,8 @@ const articles = {
     ],
     funFacts: [
       'Olympus Mons is the largest volcano in the solar system — nearly three times as tall as Mount Everest.',
-      'Valles Marineris is a canyon system over 4,000 km long, wide enough to span the continental United States.',
-      'A Martian day ("sol") lasts 24 hours and 37 minutes, and Mars has four distinct seasons.',
+      'Valles Marineris is a canyon system over 4,000 km long, long enough to stretch across the continental United States.',
+      'A Martian day ("sol") lasts about 24 hours and 40 minutes, and Mars has four distinct seasons.',
       'Sunsets on Mars look blue because fine iron-rich dust scatters red light away and lets blue light through.',
     ],
     source: 'https://science.nasa.gov/mars/facts/',
@@ -375,7 +376,7 @@ const articles = {
       'Ceres contains about a third of the mass of the entire asteroid belt.',
       'Occator Crater holds bright salt deposits called faculae, left behind by briny water that seeped up from below.',
       'Dawn found evidence that a pocket of briny liquid may still lie beneath Occator Crater.',
-      'With gravity 30 times weaker than Earth’s, a 70 kg astronaut would weigh only about 2 kg here.',
+      'With gravity about 35 times weaker than Earth’s, a 70 kg astronaut would weigh only about 2 kg here.',
       'Ceres rotates once in about 9 hours, making its day one of the shortest in the solar system.',
     ],
     source: 'https://science.nasa.gov/mission/dawn/science/ceres/',
@@ -419,7 +420,7 @@ const articles = {
         title: 'Composition & System',
         rows: [
           ['Atmosphere', '90% H₂, 10% He, trace NH₃ & CH₄'],
-          ['Moons', '95 known (Io, Europa, Ganymede, Callisto)'],
+          ['Moons', 'More than 100 confirmed (Io, Europa, Ganymede, Callisto)'],
           ['Rings', 'Faint dust ring system'],
           ['Name origin', 'King of the Roman gods'],
         ],
@@ -427,7 +428,7 @@ const articles = {
     ],
     funFacts: [
       'Jupiter is more than twice as massive as all the other planets in the solar system combined.',
-      'The Great Red Spot is a storm larger than Earth that has raged for over 300 years.',
+      'The Great Red Spot is a storm larger than Earth that has raged for at least 190 years. A similar spot seen in the 1600s may have been a different storm.',
       'Jupiter has the shortest day of any planet — it completes a full spin in under 10 hours.',
       'Its moon Ganymede is larger than Mercury, and Europa hides a global saltwater ocean beneath its ice crust.',
     ],
@@ -441,7 +442,7 @@ const articles = {
       ['Diameter', '120,536 km'],
       ['Gravity', '1.07 g'],
       ['Cloud temp', '−140 °C'],
-      ['Day / Year', '10.7 h / 29.5 yr'],
+      ['Day / Year', '10.6 h / 29.5 yr'],
     ],
     compare: 'A 70 kg person would weigh 74.6 kg at Saturn’s 1-bar cloud tops.',
     data: [
@@ -472,7 +473,7 @@ const articles = {
         title: 'Composition & System',
         rows: [
           ['Atmosphere', '96% H₂, 3% He, trace CH₄ & NH₃'],
-          ['Moons', '146 known (Titan, Enceladus, Mimas, Rhea)'],
+          ['Moons', 'More than 290 confirmed (Titan, Enceladus, Mimas, Rhea)'],
           ['Rings', 'Water-ice rings spanning 282,000 km'],
           ['Name origin', 'Roman god of agriculture and time'],
         ],
@@ -525,7 +526,7 @@ const articles = {
         title: 'Composition & System',
         rows: [
           ['Atmosphere', '83% H₂, 15% He, 2.3% CH₄'],
-          ['Moons', '28 known (Titania, Oberon, Miranda, Ariel)'],
+          ['Moons', '29 known (Titania, Oberon, Miranda, Ariel)'],
           ['Rings', '13 narrow dark rings'],
           ['Name origin', 'Greek god of the sky (found 1781)'],
         ],
@@ -753,7 +754,7 @@ const articles = {
     highlights: [
       ['Diameter', '3,122 km'],
       ['Gravity', '0.134 g'],
-      ['Surface temp', '−220 to −130 °C'],
+      ['Surface temp', '−220 to −140 °C'],
       ['Orbit', '3.55 days'],
     ],
     compare: 'A 70 kg person would weigh 9.4 kg on Europa.',
@@ -767,7 +768,7 @@ const articles = {
           ['Surface gravity', '1.31 m/s² (0.134 g)'],
           ['Escape velocity', '2.03 km/s'],
           ['Mean density', '3.01 g/cm³'],
-          ['Surface temp', '−220 °C (poles) to −130 °C (equator)'],
+          ['Surface temp', '−220 °C (poles) to −140 °C (equator at midday)'],
         ],
       },
       {
@@ -943,7 +944,7 @@ const articles = {
     ],
     funFacts: [
       'Herschel Crater is 130 km wide, a third of the moon’s width.',
-      'The crater’s central peak rises about 6 km, nearly as tall as Mount Everest.',
+      'The crater’s central peak rises about 6 km, two-thirds the height of Mount Everest.',
       'A Cassini heat map of Mimas looks like the 1980s video game character Pac-Man.',
       'Mimas’s gravity clears the Cassini Division, the widest gap in Saturn’s rings.',
     ],
@@ -1178,7 +1179,7 @@ const articles = {
           ['Escape velocity', '2.64 km/s'],
           ['Mean density', '1.88 g/cm³'],
           ['Surface temp', '−179 °C (94 K)'],
-          ['Surface pressure', '1.5 bar (about 60% above Earth)'],
+          ['Surface pressure', '1.5 bar (about 45% above Earth)'],
         ],
       },
       {
@@ -1203,7 +1204,7 @@ const articles = {
       'Titan is the only moon with a thick atmosphere, which reaches about 600 km above the surface.',
       'It is the only world besides Earth known to have rivers, lakes, and seas on its surface, filled with liquid methane and ethane.',
       'The Huygens probe landed on Titan on January 14, 2005, the farthest landing ever made, and sent data for 72 minutes.',
-      'Standing on Titan would feel like being 15 meters underwater on Earth.',
+      'The air pressure on Titan’s surface matches being about 5 meters underwater on Earth.',
     ],
     source: 'https://science.nasa.gov/saturn/moons/titan/facts/',
   },
@@ -1717,35 +1718,58 @@ const articles = {
   },
 };
 
+const definiteNames = new Set(['sun', 'moon', 'sombrero-core']);
+export const nameInSentence = key => (definiteNames.has(key) ? 'the ' : '') + worlds[key].name;
+
+function largeNumber(value) {
+  const scales = [[1e15, ' quadrillion'], [1e12, ' trillion'], [1e9, ' billion'], [1e6, ' million'], [1, '']];
+  const [size, suffix] = scales.find(([threshold]) => value >= threshold) ?? [1, ''];
+  return (value / size).toLocaleString('en-US', { maximumSignificantDigits: 3 }) + suffix;
+}
+
 function sizeComparison(key) {
   const world = worlds[key];
   const referenceKey = key === 'earth' ? 'moon' : key === 'moon' ? 'earth' : world.parent ? 'moon' : 'earth';
   const reference = worlds[referenceKey];
-  const refName = referenceKey === 'moon' ? 'the Moon' : 'Earth';
+  const refName = nameInSentence(referenceKey);
+  const bodyName = nameInSentence(key);
   const ratio = world.radius / reference.radius;
-  const volume = ratio ** 3;
-  const count = value => {
-    if (value >= 1e9) return (value / 1e9).toLocaleString('en-US', { maximumSignificantDigits: 3 }) + ' billion';
-    if (value >= 1e6) return (value / 1e6).toLocaleString('en-US', { maximumSignificantDigits: 3 }) + ' million';
-    return value.toLocaleString('en-US', { maximumSignificantDigits: 3 });
-  };
+  const volume = ratio ** 3 * (world.polarRadius ?? world.radius) / world.radius;
   const diameter = Math.round(2 * world.radius).toLocaleString('en-US');
-  const volumeText = volume >= 0.01 ? count(volume) + '× ' + refName : '1 / ' + count(1 / volume) + ' of ' + refName;
+  const volumeText = volume >= 0.01 ? largeNumber(volume) + '× ' + refName : '1 / ' + largeNumber(1 / volume) + ' of ' + refName;
+  const diameterLabel = world.polarRadius ? 'Equatorial diameter' : world.photosphere || world.blackHole || key === 'sun' ? 'Diameter' : 'Mean diameter';
   return {
     reference: referenceKey,
     rows: [
-      ['Diameter', diameter + ' km (' + count(ratio) + '× ' + refName + ')'],
+      [diameterLabel, diameter + ' km (' + largeNumber(ratio) + '× ' + refName + ')'],
       ['Volume', volumeText],
     ],
-    caption: 'Shown at true relative scale — about ' + count(Math.max(volume, 1 / volume)) + ' copies of '
-      + (ratio >= 1 ? refName : world.name) + ' fit inside ' + (ratio >= 1 ? world.name : refName) + '.',
+    caption: 'Shown at true relative scale — about ' + largeNumber(Math.max(volume, 1 / volume)) + ' copies of '
+      + (ratio >= 1 ? refName : bodyName) + ' fit inside ' + (ratio >= 1 ? bodyName : refName) + '.',
   };
+}
+
+function scientificNumber(value) {
+  const [mantissa, exponent] = value.toExponential(3).split('e+');
+  return Number(mantissa) + ' × 10' + [...exponent].map(digit => '⁰¹²³⁴⁵⁶⁷⁸⁹'[digit]).join('');
+}
+
+const headlineFacts = ['Mass', 'Minimum mass', 'Year', 'Surface temperature', 'Dayside temperature', 'Equilibrium temperature', 'Distance from the Sun', 'Class'];
+
+function headlineStats(world, facts, gravity, fallback) {
+  const factValues = new Map(facts);
+  const withoutNote = value => value.replace(/ \(.*\)$/, '');
+  const size = world.blackHole && factValues.has('Event horizon diameter')
+    ? ['Event horizon', factValues.get('Event horizon diameter')]
+    : ['Diameter', Math.round(2 * world.radius).toLocaleString('en-US') + ' km'];
+  const chosen = headlineFacts.filter(label => factValues.has(label)).map(label => [label, withoutNote(factValues.get(label))]);
+  return [size, ['Gravity', (gravity / 9.80665).toLocaleString('en-US', { maximumSignificantDigits: 3 }) + ' g'], ...chosen, ...fallback].slice(0, 4);
 }
 
 function catalogArticle(world) {
   const gravity = 1000 * world.gravitationalParameter / world.radius ** 2;
   const escape = Math.sqrt(2 * world.gravitationalParameter / world.radius);
-  const number = value => value.toLocaleString('en-US', { maximumSignificantDigits: 4 });
+  const number = value => (value >= 1e12 ? scientificNumber(value) : value.toLocaleString('en-US', { maximumSignificantDigits: 4 }));
   const physical = [
     ['Mean radius', number(world.radius) + ' km'],
     ['Surface gravity', number(gravity) + ' m/s²'],
@@ -1753,20 +1777,22 @@ function catalogArticle(world) {
     ['Gravitational parameter', number(world.gravitationalParameter) + ' km³/s²'],
   ];
   const terrain = world.terrain;
-  const surface = terrain ? 'Landing and walking' : world.blackHole ? 'None — event horizon' : world.landable === false ? 'Altitude hold' : 'Landing';
+  const openWater = terrain?.ocean === 'water' && !terrain.heightmap;
+  const surface = openWater ? 'Landing on water' : terrain ? 'Landing and walking' : world.blackHole ? 'None — event horizon' : world.landable === false ? 'Altitude hold' : 'Landing';
   const orbit = world.host ? number(world.orbit.distanceAU) + ' AU from ' + worlds[world.host].name
     : world.sky ? number(world.sky.distanceLy) + ' light-years from the Sun'
     : world.orbit ? number(world.orbit.distanceAU ?? world.orbit[0][0]) + ' AU from the Sun (semimajor axis)'
     : 'Satellite of ' + worlds[world.parent].name;
   const catalogFacts = world.facts ?? [];
+  const distanceKnown = catalogFacts.some(([label]) => label === 'Distance from the Sun' || label === 'Distance from its star');
   return {
     name: world.name, type: world.type, parent: world.parent ?? world.host,
     description: world.description ?? (world.name + ' is a destination in the simulator.'),
-    highlights: physical,
+    highlights: headlineStats(world, catalogFacts, gravity, [physical[2], physical[0]]),
     data: [
       { title: 'Physical', rows: physical },
       ...(catalogFacts.length ? [{ title: 'Key facts', rows: catalogFacts }] : []),
-      { title: 'Flight', rows: [[world.sky ? 'Location' : 'Orbit', orbit], ['Surface access', surface]] },
+      { title: 'Flight', rows: [...(distanceKnown ? [] : [[world.sky ? 'Location' : 'Orbit', orbit]]), ['Surface access', surface]] },
     ],
     compare: 'Surface gravity is ' + number(gravity / 9.80665) + ' times Earth gravity.',
     funFacts: [world.insight ?? ('The escape speed at the surface is ' + number(escape) + ' km/s.')],

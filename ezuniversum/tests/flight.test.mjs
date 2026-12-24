@@ -1,14 +1,19 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Euler, PerspectiveCamera, Quaternion, Vector3 } from '../dist/vendor/three.module.min.js';
 import { rollHeading, steerByDrag } from '../dist/steering.js';
 import { screenBearing } from '../dist/scene.js';
 import { berthFootPad, berthSeat, createDocking, createStationFrame, shipModelKmPerUnit, stationBerths, stationDestination, stationModelKmPerMeter, undockingSeconds } from '../dist/docking.js';
 import { gearMounts, gearClearance } from '../dist/ship.js';
-import { approachSpeedLimit, AUTO_CRUISE_GAP_SECONDS, autoCruiseTarget, AUTO_THROTTLE_SECONDS, MIN_AUTO_CRUISE_SPEED, stepAutoCruise, bodies, createFlight, firstContact, gravityAt, HOME, largeMagellanicCloud, MAX_ALIGNMENT_SECONDS, MAX_ARRIVAL_PHASE, MAX_AUTO_CRUISE_SPEED, MAX_CRUISE_SPEED, MAX_SWING_SECONDS, MAX_TRIP_DURATION, MIN_AUTO_THROTTLE_SPEED, MIN_TRIP_DURATION, nearestBodyAt, orbitStartKeys, recenterOn, skyDirection, sombreroGalaxy, SPEED_OF_LIGHT, stationDepartureOffset, systemAt } from '../dist/flight.js';
+import { approachSpeedLimit, AUTO_CRUISE_GAP_SECONDS, autoCruiseTarget, AUTO_THROTTLE_SECONDS, MIN_AUTO_CRUISE_SPEED, stepAutoCruise, bodies, createFlight, firstContact, gravityAt, HOME, largeMagellanicCloud, MAX_ALIGNMENT_SECONDS, MAX_ARRIVAL_PHASE, MAX_AUTO_CRUISE_SPEED, MAX_CRUISE_SPEED, MAX_SWING_SECONDS, MAX_TRIP_DURATION, MIN_AUTO_THROTTLE_SPEED, MIN_TRIP_DURATION, lightSource, nearestBodyAt, orbitStartKeys, recenterOn, skyDirection, sombreroGalaxy, SPEED_OF_LIGHT, stationDepartureOffset, systemAt } from '../dist/flight.js';
 import { encyclopedia, ENCYCLOPEDIA_ORDER, hasEditorialArticle } from '../dist/encyclopedia.js';
 import { magellanicLayout } from '../dist/magellanic-cloud.js';
 import { SOMBRERO_RADIUS_LY, sombreroLayout, sombreroLight, sombreroStars } from '../dist/sombrero-galaxy.js';
+import { surfaceContact } from '../dist/terrain-sampling.js';
+import { createRockyTerrain } from '../dist/rocky-terrain.js';
+import { unpackTerrain } from '../dist/terrain-codec.js';
+import { worldAsset } from '../dist/world-catalog.js';
 import { ASTRONOMICAL_UNIT, centuriesSinceJ2000, heliocentricPosition, LIGHT_YEAR, satelliteOrbit } from '../dist/ephemeris.js';
 
 const noThrust = new Vector3();
@@ -101,6 +106,9 @@ test('nearest body lookup matches the closest surface and local terrain altitude
   assert.ok(Math.abs(nearest.altitudeKm - (50 - mars.clearance - 2)) < 1e-6);
   const landed = nearestBodyAt(above, terrains, mars, {});
   assert.equal(landed.altitudeKm, 0);
+  const jupiter = bodies.jupiter;
+  const holding = jupiter.position.clone().add(new Vector3(0, 0, jupiter.radius + jupiter.clearance));
+  assert.ok(Math.abs(nearestBodyAt(holding, null, jupiter, {}).altitudeKm - jupiter.clearance) < 1e-6);
 });
 
 test('unpowered flight curves around Earth consistently across frame rates', () => {
@@ -1023,6 +1031,102 @@ test('a landed ship finds a route to the parent body from every side of a close 
   }
 });
 
+function seededDirections(seed) {
+  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+  return () => {
+    const height = 2 * random() - 1;
+    const angle = 2 * Math.PI * random();
+    const width = Math.sqrt(1 - height ** 2);
+    return new Vector3(width * Math.cos(angle), height, width * Math.sin(angle));
+  };
+}
+
+async function loadTerrain(key) {
+  const url = new URL('../dist/assets/' + worldAsset(key, 'terrain.bin'), import.meta.url);
+  return createRockyTerrain(key, await unpackTerrain(readFileSync(url)));
+}
+
+function assertGuidedArrival(flight, from, outward, to, frameRate, terrain = null) {
+  const body = bodies[from];
+  const target = bodies[to];
+  const label = from + ' to ' + to + ' from ' + outward.toArray().map(value => value.toFixed(4)) + ' at ' + frameRate + ' fps';
+  recenterOn(systemAt(body.position));
+  const height = terrain?.heightAt(outward) ?? 0;
+  flight.holdAt(body.position.clone().addScaledVector(outward, body.radius + body.clearance + height + 1e-6), null);
+  const viewingDistance = (target.rings?.outer ?? target.accretionDisk?.outer ?? target.radius) * 2.8;
+  assert.doesNotThrow(() => flight.startCourse(target, viewingDistance), label);
+  for (let frame = 0; flight.destination && frame < 60 * frameRate; frame++) {
+    flight.advance(noThrust, 1 / frameRate);
+    if (systemAt(flight.position) !== systemAt(target.position)) continue;
+    const shift = recenterOn(systemAt(target.position));
+    if (shift) flight.shiftOrigin(shift);
+  }
+  assert.equal(flight.contactBody, null, label);
+  assert.equal(flight.viewingBody, target, label);
+  assert.ok(Math.abs(flight.position.distanceTo(target.position) / viewingDistance - 1) < 1e-3, label);
+  const star = lightSource(target);
+  if (!star) return;
+  const phase = flight.position.clone().sub(target.position).angleTo(star.position.clone().sub(target.position));
+  assert.ok(phase <= MAX_ARRIVAL_PHASE + 1e-3, label);
+}
+
+const departureFrameRates = [60, 30, 20, 120];
+
+test('trips from a landed moon reach the parent planet from anywhere on the moon', async () => {
+  const direction = seededDirections(7);
+  for (const key of ['dione', 'phobos', 'tethys', 'io', 'titan', 'moon', 'enceladus']) {
+    const terrain = await loadTerrain(key);
+    const flight = createFlight(new Map([[bodies[key], terrain]]));
+    for (let i = 0; i < 24; i++) assertGuidedArrival(flight, key, direction(), bodies[key].parent ?? 'earth', departureFrameRates[i % 4], terrain);
+  }
+});
+
+test('trips that leave a system around its star or black hole arrive without overshooting', () => {
+  try {
+    const flight = createFlight();
+    const targets = ['earth', 'phobos', 'callisto', 'mimas', 'trappist-1e', 'proxima-b', 'kelt-9b', 'sgr-a'];
+    for (const from of ['sombrero-core', 'woh-g64', 'r136a1', 'sgr-a']) {
+      for (const to of targets) {
+        if (to === from) continue;
+        for (const rate of [60, 20]) {
+          recenterOn(bodies.sun);
+          const outward = bodies[from].position.clone().sub(bodies[to].position).normalize();
+          assertGuidedArrival(flight, from, outward, to, rate);
+        }
+      }
+    }
+  } finally {
+    recenterOn(bodies.sun);
+  }
+});
+
+test('trips from Halley clear its uneven ground at every frame rate', async () => {
+  try {
+    const direction = seededDirections(77);
+    const terrain = await loadTerrain('halley');
+    const flight = createFlight(new Map([[bodies.halley, terrain]]));
+    const targets = ['earth', 'saturn', 'proxima-b', 'sun', 'jupiter', 'ariel'];
+    for (let i = 0; i < 240; i++) assertGuidedArrival(flight, 'halley', direction(), targets[i % targets.length], departureFrameRates[i % 4], terrain);
+  } finally {
+    recenterOn(bodies.sun);
+  }
+});
+
+test('cancelling a trip during its departure restores contact with the ground', () => {
+  const flight = createFlight();
+  const outward = bodies.saturn.position.clone().sub(bodies.titan.position).normalize();
+  flight.holdAt(bodies.titan.position.clone().addScaledVector(outward, bodies.titan.radius + bodies.titan.clearance + 1e-6), null);
+  flight.startCourse(bodies.saturn);
+  for (let frame = 0; frame < 5; frame++) flight.advance(noThrust, 1 / 60);
+  flight.cancelCourse();
+  const descent = new Vector3();
+  for (let frame = 0; !flight.contactBody && frame < 3600; frame++) {
+    descent.subVectors(bodies.titan.position, flight.position).normalize().multiplyScalar(500);
+    flight.advance(descent, 1 / 60);
+  }
+  assert.equal(flight.contactBody, bodies.titan);
+});
+
 test('forward thrust at the touchdown cruise speed leaves stars, giants and black holes', () => {
   try {
     for (const key of ['sun', 'jupiter', 'trappist-1', 'sgr-a', 'sombrero-core']) {
@@ -1046,5 +1150,79 @@ test('forward thrust at the touchdown cruise speed leaves stars, giants and blac
     }
   } finally {
     recenterOn(bodies.sun);
+  }
+});
+
+test('a sight line to the ISS from galaxy distances finishes sampling the terrain', () => {
+  const sampleLimit = 5000;
+  let samples = 0;
+  const heightAt = () => {
+    if (++samples > sampleLimit) throw new Error('Terrain sampling did not advance');
+    return 0;
+  };
+  const earthTerrain = { heightAt, minimumHeight: -10, maximumHeight: 10, contactDistance: surfaceContact(heightAt) };
+  const terrains = new Map([[bodies.earth, earthTerrain]]);
+  const home = createFlight();
+  home.reset('iss');
+  const direction = new Vector3();
+  for (const lightYears of [1000, 4000, 30000, 140000, 3e7]) {
+    for (let index = 0; index < 400; index++) {
+      const y = 1 - 2 * (index + .5) / 400;
+      const angle = index * 2.399963;
+      const across = Math.sqrt(1 - y * y);
+      const observer = new Vector3(across * Math.cos(angle), y, across * Math.sin(angle)).setLength(lightYears * LIGHT_YEAR);
+      direction.subVectors(home.position, observer);
+      const distance = direction.length();
+      samples = 0;
+      firstContact(observer, direction.divideScalar(distance), distance, null, true, terrains);
+    }
+  }
+});
+
+test('liftoff climbs away even when the nose is still turning up from straight down', () => {
+  try {
+    for (const key of ['sun', 'proxima', 'lhs-1140', 'jupiter', 'hd-189733b', 'kelt-9b', 'sgr-a']) {
+      const body = bodies[key];
+      recenterOn(systemAt(body.position));
+      const outward = new Vector3(1, .2, .1).normalize();
+      const level = new Vector3().crossVectors(outward, new Vector3(0, 1, 0)).normalize();
+      for (const startDegrees of [-90, -170]) {
+        const flight = createFlight();
+        flight.holdAt(body.position.clone().addScaledVector(outward, body.radius + body.clearance * 1.0001 + .01), body);
+        const descent = outward.clone().multiplyScalar(-Math.max(1, body.clearance * .01));
+        for (let frame = 0; !flight.contactBody && frame < 3600; frame++) flight.advance(descent, 1 / 60);
+        flight.releaseThrust();
+        const contactDistance = flight.position.distanceTo(body.position);
+        const thrust = new Vector3();
+        for (let frame = 0; frame < 900; frame++) {
+          const pitch = Math.min(12, startDegrees + frame * 1.5) * Math.PI / 180;
+          thrust.copy(level).multiplyScalar(Math.cos(pitch)).addScaledVector(outward, Math.sin(pitch)).multiplyScalar(1000 / 3600);
+          flight.advance(thrust, 1 / 60);
+          assert.equal(flight.contactBody, null, key + ' from ' + startDegrees);
+          if (frame > 60) assert.ok(flight.position.distanceTo(body.position) > contactDistance + .02, key + ' from ' + startDegrees);
+        }
+        assert.ok(flight.position.distanceTo(body.position) > contactDistance + .3, key);
+      }
+    }
+  } finally {
+    recenterOn(bodies.sun);
+  }
+});
+
+test('cancelling a guided trip never throws the ship into its destination', () => {
+  for (const key of ['moon', 'mars', 'jupiter']) {
+    const body = bodies[key];
+    for (const progress of [.3, .45, .6, .7, .8, .9, .97]) {
+      const flight = createFlight();
+      flight.startCourse(body);
+      while (flight.destination && flight.courseProgress < progress) flight.advance(noThrust, 1 / 120);
+      const start = flight.position.clone();
+      const gap = start.distanceTo(body.position) - body.radius - body.clearance;
+      flight.cancelCourse();
+      assert.ok(flight.driveVelocity.length() <= gap / AUTO_THROTTLE_SECONDS + 1e-6, key + ' at ' + progress);
+      for (let frame = 0; frame < 120; frame++) flight.advance(noThrust, 1 / 60);
+      assert.equal(flight.contactBody, null, key + ' at ' + progress);
+      assert.ok(flight.position.distanceTo(start) < gap / 4, key + ' at ' + progress);
+    }
   }
 });

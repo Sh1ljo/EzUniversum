@@ -18,6 +18,18 @@ Fly down from Earth orbit to see hills, mountains, and shallow water along the c
 
 The simulation uses Newtonian gravity, with a pseudo-relativistic pull and ray-traced gravitational lensing at Sagittarius A*, and supports fictional cruise speeds up to 10¹²c, fast enough to leave the Milky Way, with automatic slowdown when the flight path leads into a body. See the [flight guide and data sources](docs/DOCUMENTATION.md) for units and model assumptions, and the [architecture guide](docs/ARCHITECTURE.md) for the code layout.
 
+## Deployment
+
+`dist` is a complete static site. Publish `ezuniversum/dist` with no build command and no install step. It needs no server code, environment variables, or database: expedition progress stays in the player's browser. All paths are relative, so it also works under a sub-path such as `/EzUniversum/`.
+
+- **Netlify and Cloudflare Pages:** set the publish directory to `ezuniversum/dist`. `dist/_headers` sets the cache headers.
+- **Vercel:** set the root directory to `ezuniversum`. `vercel.json` points to `dist`.
+- **Other hosts:** serve HTML, JavaScript, CSS, and JSON with `Cache-Control: max-age=0, must-revalidate`. File names carry no version, so a longer lifetime can mix old and new modules after an update.
+- **Compression:** let the host compress HTML, JavaScript, CSS, JSON, and SVG. Terrain files are already packed and must be served as they are, without a `Content-Encoding` header.
+- **Before sharing links:** social networks need an absolute image address. Once the domain is known, change `og:image` in `dist/index.html` from `./assets/ui/share.jpg` to the full URL. The button in `dist/404.html` leads to `/`; adjust it when hosting under a sub-path.
+
+The first visit downloads about 43 MB. Browsers need WebGL 2 and `DecompressionStream`: Chrome or Edge 80, Firefox 113, Safari 16.4, or newer.
+
 ## Credits
 
 - [NASA Blue Marble with Topography](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography/) and [NASA Black Marble](https://science.nasa.gov/earth/earth-observatory/earth-at-night/maps/)
@@ -31,5 +43,5 @@ The simulation uses Newtonian gravity, with a pseudo-relativistic pull and ray-t
 - Voyager 2 imagery of the Uranian satellites and Triton from NASA/JPL-Caltech, USGS, and the Lunar and Planetary Institute. Unobserved regions blend into approximate terrain. [JPL Uranian satellite maps](https://space.jpl.nasa.gov/tmaps/uranus.html) · [Triton PIA18668](https://science.nasa.gov/resource/map-of-triton/)
 - [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/) moon state vectors and [JPL satellite physical parameters](https://ssd.jpl.nasa.gov/sats/phys_par/)
 - [Three.js r180](https://github.com/mrdoob/three.js/tree/r180)
-- The ISS model uses [NASA/JSC's exterior model](https://science.nasa.gov/3d-resources/international-space-station-iss-d-igoal/) and the [NASA station gallery](https://www.nasa.gov/international-space-station/space-station-gallery/) as visual references. The portable export is bundled in `dist/assets/iss.glb`.
+- The ISS model uses [NASA/JSC's exterior model](https://science.nasa.gov/3d-resources/international-space-station-iss-d-igoal/) and the [NASA station gallery](https://www.nasa.gov/international-space-station/space-station-gallery/) as visual references.
 - [Solar System Scope](https://www.solarsystemscope.com/textures/) planet, Saturn ring, and cloud imagery under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The clouds are packed in the [Three.js Earth example](https://github.com/mrdoob/three.js/blob/r180/examples/textures/planets/earth_bump_roughness_clouds_4096.jpg) and used as a cloud-density map

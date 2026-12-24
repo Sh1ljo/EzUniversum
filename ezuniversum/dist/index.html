@@ -4,9 +4,20 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#07080c">
-  <meta name="description" content="Fly above Earth and explore the Sun, every planet, and their major moons at real scale in a 3D space flight simulator.">
-  <title>EzUniversum — Solar System</title>
-  <link rel="icon" href="data:,">
+  <meta name="description" content="Fly from Earth orbit to every planet, land on moons and exoplanets, and leave the Milky Way in a free 3D space flight simulator at real scale.">
+  <title>EzUniversum — Space flight simulator</title>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="EzUniversum">
+  <meta property="og:title" content="EzUniversum — Space flight simulator">
+  <meta property="og:description" content="Fly from Earth orbit to every planet, land on moons and exoplanets, and leave the Milky Way. Plays in the browser.">
+  <meta property="og:image" content="./assets/ui/share.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="The Pathfinder spacecraft approaching Saturn and its rings">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="./favicon.png" type="image/png" sizes="32x32">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png">
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
@@ -16,9 +27,9 @@
     <div class="showcase-fade" aria-hidden="true"></div>
     <div class="menu-scrim" aria-hidden="true"></div>
     <section class="launch" id="launch" aria-labelledby="launch-title">
-      <p class="launch-eyebrow">Solar system flight simulator</p>
+      <p class="launch-eyebrow">Space flight simulator</p>
       <h1 id="launch-title">Ez<span>Universum</span></h1>
-      <p class="launch-tagline">Fly to the Sun, every planet, and their major moons at real scale.</p>
+      <p class="launch-tagline">Fly to planets, moons, other stars, and distant galaxies at real scale.</p>
       <div class="launch-site">
         <span id="launch-site-label">Start location</span>
         <select id="launch-site" aria-hidden="true" tabindex="-1" hidden disabled>
@@ -31,9 +42,9 @@
         </div>
       </div>
       <button type="button" class="primary-button launch-start" id="start" disabled><i class="play-icon" aria-hidden="true"></i><span>Start flight</span></button>
-      <p class="launch-hint">Hold <kbd>WASD</kbd> to fly <span aria-hidden="true">·</span> Drag to steer</p>
+      <p class="launch-hint" data-input="keys">Hold <kbd>WASD</kbd> to fly <span aria-hidden="true">·</span> Drag to steer</p>
+      <p class="launch-hint" data-input="touch">Hold Thrust to fly <span aria-hidden="true">·</span> Drag to steer</p>
       <p id="loading" class="launch-status" role="status">Preparing the 3D view…</p>
-      <noscript><p>Enable JavaScript to run the simulator.</p></noscript>
     </section>
     <aside class="showcase" aria-hidden="true">
       <p class="showcase-count"><span id="showcase-index">01</span><span class="showcase-divider"></span><span id="showcase-total">08</span></p>
@@ -65,8 +76,10 @@
       <div class="loader-text">
         <p class="loader-title">EzUniversum</p>
         <p class="loader-caption"><span class="loader-stage">Loading the 3D engine</span><span class="loader-percent">0%</span></p>
+        <noscript><p class="loader-caption">Enable JavaScript to run the simulator.</p></noscript>
       </div>
     </div>
+    <p class="loader-help" id="loader-help" role="status">Loading is taking longer than expected. It continues in the background, or you can <a href="">reload the page</a>.</p>
     <nav class="flight-nav" id="flight-nav" aria-label="Flight navigation">
       <div class="nav-bar panel">
         <a class="brand" href="./">EzUniversum</a>
@@ -171,16 +184,16 @@
       <aside class="nav-panel expedition-panel panel" id="expedition-panel" aria-labelledby="expedition-heading" hidden>
         <h2 id="expedition-heading" tabindex="-1">Expeditions</h2>
         <div class="search-results" id="expedition-list"></div>
-        <section class="expedition-brief" aria-labelledby="expedition-title">
+        <section class="expedition-brief" id="expedition-brief" aria-labelledby="expedition-title">
           <h3 id="expedition-title"></h3>
           <p id="expedition-summary"></p>
           <ol id="expedition-steps"></ol>
-          <p id="expedition-status" role="status"></p>
-          <div class="expedition-actions">
-            <button type="button" class="primary-button" id="expedition-action">Start expedition</button>
-            <button type="button" class="text-button" id="expedition-stop" hidden>End expedition</button>
-          </div>
         </section>
+        <div class="expedition-actions">
+          <p id="expedition-status" role="status"></p>
+          <button type="button" class="primary-button" id="expedition-action">Start expedition</button>
+          <button type="button" class="text-button" id="expedition-stop" hidden>End expedition</button>
+        </div>
       </aside>
     </nav>
 
@@ -233,7 +246,7 @@
         <button type="button" class="secondary-button" id="docking-view" aria-keyshortcuts="B" hidden><span id="docking-view-label"></span><kbd>B</kbd></button>
       </div>
     </section>
-    <div class="bottom-hud">
+    <div class="bottom-hud" id="bottom-hud">
       <section class="flight-info panel" aria-label="Flight info">
         <div class="flight-status" id="flight-status" role="status"></div>
         <dl class="telemetry">
@@ -246,6 +259,22 @@
         <div class="course-controls" id="course-controls" hidden>
           <button type="button" class="primary-button course-button" id="course-button" hidden>Go To</button>
           <progress class="course-progress" id="course-progress" max="100" value="0" aria-label="Journey progress" hidden></progress>
+        </div>
+      </div>
+      <div class="touch-pad" id="touch-pad" role="group" aria-label="Touch controls" hidden>
+        <div class="touch-cluster touch-cluster-left">
+          <button type="button" class="touch-button chamfer" id="touch-roll-left" data-hold="q" data-flight aria-label="Roll left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5v6h6M5.6 11a7 7 0 1 1-.4 4"/></svg><span>Roll</span></button>
+          <button type="button" class="touch-button chamfer" id="touch-roll-right" data-hold="e" data-flight aria-label="Roll right"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5v6h-6M18.4 11a7 7 0 1 0 .4 4"/></svg><span>Roll</span></button>
+          <button type="button" class="touch-button chamfer" id="touch-slower" data-repeat="slower" data-flight aria-label="Lower cruise speed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg><span>Slower</span></button>
+          <button type="button" class="touch-button chamfer" id="touch-faster" data-repeat="faster" data-flight aria-label="Raise cruise speed"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg><span>Faster</span></button>
+          <button type="button" class="touch-button chamfer touch-wide touch-primary" id="touch-step-out" data-tap="walk" aria-label="Step out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h9v14H4M10 12h10M16 8l4 4-4 4"/></svg><span>Step out</span></button>
+          <button type="button" class="touch-button chamfer touch-wide" id="touch-board" data-tap="walk" aria-label="Board your ship"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 5h-9v14h9M4 12h10M10 8l4 4-4 4"/></svg><span>Board</span></button>
+          <button type="button" class="touch-button chamfer" id="touch-sprint" data-tap="sprint" aria-pressed="false" aria-label="Sprint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6l6 6-6 6M12 6l6 6-6 6"/></svg><span>Sprint</span></button>
+          <button type="button" class="touch-button chamfer" id="touch-jump" data-tap="jump" aria-label="Jump"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19h14M12 15V4M7 9l5-5 5 5"/></svg><span>Jump</span></button>
+        </div>
+        <div class="touch-cluster touch-cluster-right">
+          <button type="button" class="touch-button chamfer touch-thrust" id="touch-thrust" data-hold="w" aria-label="Hold to move forward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg><span>Thrust</span></button>
+          <button type="button" class="touch-button chamfer" id="touch-reverse" data-hold="s" aria-label="Hold to move backward"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9l7 7 7-7"/></svg><span>Reverse</span></button>
         </div>
       </div>
       <aside class="key-legend" aria-label="Flight shortcuts">
@@ -267,7 +296,7 @@
     <dialog id="dialog" class="panel" aria-labelledby="dialog-title">
       <div class="dialog-top"><h2 id="dialog-title">Flight controls</h2><form method="dialog"><button class="icon-button close-button" aria-label="Close dialog">×</button></form></div>
       <div id="controls-content">
-        <dl class="facts controls-list">
+        <dl class="facts controls-list" data-input="keys">
           <div><dt>Fly forward</dt><dd>Hold <kbd>W</kbd></dd></div>
           <div><dt>Fly backward</dt><dd>Hold <kbd>S</kbd></dd></div>
           <div><dt>Move left / right</dt><dd>Hold <kbd>A</kbd> / <kbd>D</kbd></dd></div>
@@ -276,16 +305,35 @@
           <div><dt>Increase / decrease speed</dt><dd>Wheel up / down</dd></div>
           <div><dt>Camera</dt><dd><kbd>V</kbd></dd></div>
           <div><dt>Encyclopedia</dt><dd><kbd>I</kbd></dd></div>
+          <div><dt>Undock or auto-dock</dt><dd><kbd>F</kbd></dd></div>
+          <div><dt>Skip docking sequence</dt><dd><kbd>X</kbd></dd></div>
+          <div><dt>Rear view near the ISS</dt><dd><kbd>B</kbd></dd></div>
           <div><dt>Land and lift off</dt><dd>Within 5 km of the ground, thrust holds your altitude, so you can fly low without landing. To land, point the nose at least 20° below the horizon and hold <kbd>W</kbd>, or release thrust and let gravity take you down. Close to the surface, sideways drift settles and the planet holds still beneath you. The ship slows on final approach. After touchdown, release thrust, then hold <kbd>W</kbd> to rise clear of the surface and fly forward.</dd></div>
           <div><dt>Explore on foot</dt><dd>Press <kbd>G</kbd> when the landing display shows “G to walk”. Walk with <kbd>WASD</kbd>, hold <kbd>Shift</kbd> to sprint, drag to look, and press <kbd>Space</kbd> to jump. Weaker gravity gives you a higher, longer jump. Press <kbd>G</kbd> to return to your ship.</dd></div>
-          <div><dt>Return to Earth orbit</dt><dd><kbd>R</kbd></dd></div>
+          <div><dt>Restart at your start location</dt><dd><kbd>R</kbd></dd></div>
         </dl>
+        <dl class="facts controls-list" data-input="touch">
+          <div><dt>Fly forward / backward</dt><dd>Hold Thrust / Reverse</dd></div>
+          <div><dt>Steer</dt><dd>Drag the view, also while you hold a button</dd></div>
+          <div><dt>Roll</dt><dd>Hold either Roll button</dd></div>
+          <div><dt>Cruise speed</dt><dd>Tap or hold Slower / Faster</dd></div>
+          <div><dt>Camera</dt><dd>View button at the top right</dd></div>
+          <div><dt>Land and lift off</dt><dd>Within 5 km of the ground, thrust holds your altitude. To land, point the nose at least 20° below the horizon and hold Thrust, or let go and let gravity take you down. To leave, let go, then hold Lift off.</dd></div>
+          <div><dt>Explore on foot</dt><dd>Tap Step out after landing. Hold Walk or Back to move and drag to look and turn. Tap Sprint to switch sprinting on or off, Jump to jump, and Board to return to your ship.</dd></div>
+        </dl>
+        <button type="button" class="secondary-button" id="restart-flight" data-input="touch">Restart at your start location</button>
+        <div data-input="touch">
+          <p>Drag the view while docked to orbit the Pathfinder, then use Undock to fly clear. If you approach the ISS manually, follow the green arrow, let go of Thrust to slow down, and use Auto-dock when it appears.</p>
+          <p>Cruise speed is your top speed. Faster raises it to a trillion times light speed, then one step further to Auto, which picks a speed from your distance to the nearest planet or moon. The ship slows by itself when your path leads into one.</p>
+        </div>
+        <div data-input="keys">
         <p>Drag the view while docked to orbit the Pathfinder. Press F or choose Undock to release the collar, lift on the maneuvering jets, and fly clear. Press X or choose Skip sequence to finish docking or undocking immediately. R returns you to your chosen start.</p>
         <p>Press F or choose Auto-dock when ready to dock. The ship lines itself up and docks. If you approach the ISS manually, follow the green arrow and release thrust to slow down. Press B to switch between rear and forward views.</p>
         <p>Hold a movement key to thrust and release it to brake engine-driven motion. Scroll over the flight view to set cruise speed up to a trillion times light speed, fast enough to leave the galaxy in seconds, or one step further for Auto, which picks a speed from your distance to the nearest planet or moon and builds up gradually as you leave it. Cruise speed is your top speed: when your path leads straight into a planet or moon, the ship automatically slows so it would take about one second to reach the surface, then lets you speed up again once the path ahead is clear. Any path that misses every body keeps full speed. The ship slows and levels out on final approach. Touchdown resets cruise speed to 1,000 km/h for departure.</p>
+        </div>
         <p>Choose a destination under Go To, then press its button at the bottom of the screen. The ship banks around bodies in its path and may swing toward the sunlit side before arrival. Planet and moon arrivals reset cruise speed to 1,000 km/h. Select the ISS under Earth to rendezvous and make Auto-dock available as soon as you arrive.</p>
-        <p>You can land on Mercury, Venus, Earth, Mars, Ceres, Pluto, and every listed moon. The giant planets hold you above their clouds.</p>
-        <p>Choose Expeditions for guided missions. Dawn at Ceres leads to a fictional touchdown in Occator Crater. Guidance stops above the site, then the tracker tells you when to hold W to finish the pass or landing. Use the guidance button to line up for the next step or retry an approach. On foot, walking, sprinting, and moving during jumps all count toward your distance.</p>
+        <p>You can land on Mercury, Venus, Earth, Mars, Ceres, Pluto, Halley’s Comet, every listed moon, and the rocky exoplanets. K2-18 b has open water, so you can set down there but not walk. Giant planets hold you above their clouds, and stars and black holes hold you off at a safe distance.</p>
+        <p>Choose Expeditions for guided missions. Dawn at Ceres leads to a fictional touchdown in Occator Crater. Guidance stops above the site, then the tracker tells you when to apply thrust to finish the pass or landing. Use the guidance button to line up for the next step or retry an approach. On foot, walking, sprinting, and moving during jumps all count toward your distance.</p>
         <button type="button" class="text-button" id="about">Simulation &amp; credits</button>
       </div>
       <div id="about-content" hidden>
@@ -297,6 +345,7 @@
         <p>Ceres uses NASA’s Dawn Framing Camera <a href="https://dawngis.dlr.de/data/Ceres/mosaic_ceres.php" target="_blank" rel="noopener noreferrer">clear-filter mosaic</a> and <a href="https://dawngis.dlr.de/data/Ceres/dtm_ceres.php" target="_blank" rel="noopener noreferrer">stereo terrain model</a> from NASA/JPL-Caltech/UCLA/MPS/DLR/IDA. Areas without imagery blend into an approximate grayscale tone.</p>
         <p>Moon maps from NASA, JPL-Caltech, USGS Astrogeology, the Space Science Institute, and the Lunar and Planetary Institute combine Viking, Voyager, Galileo, and Cassini images. Ganymede shows Galileo and Voyager color. Titan uses Cassini’s near-infrared surface map beneath its haze. On Deimos, the five Uranian moons, and Triton, photographed terrain blends into approximations where coverage ends.</p>
         <p>Pluto and Charon use <a href="https://science.nasa.gov/resource/pluto-global-color-map/" target="_blank" rel="noopener noreferrer">NASA’s Pluto color mosaic</a> and the <a href="https://astrogeology.usgs.gov/search/map/charon_new_horizons_lorri_mvic_global_mosaic_300m" target="_blank" rel="noopener noreferrer">USGS Charon mosaic</a> from New Horizons observations. The unobserved south is approximated.</p>
+        <p>Nobody has photographed the surface of an exoplanet, so their maps and terrain are illustrative. Earth’s terrain combines <a href="https://doi.org/10.1029/2019EA000658" target="_blank" rel="noopener noreferrer">SRTM15+</a> elevations with <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener noreferrer">Natural Earth</a> ocean outlines. The 3D view is built with <a href="https://threejs.org/" target="_blank" rel="noopener noreferrer">Three.js</a>.</p>
         <button type="button" class="text-button" id="back-to-controls">Flight controls</button>
       </div>
     </dialog>

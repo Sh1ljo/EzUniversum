@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
+import { packTerrain } from './pack-terrain.mjs';
 
 const surfaceWidth = 2048;
 const surfaceHeight = 1024;
@@ -293,7 +294,7 @@ for (let i = 0; i < detailMeters.length; i++) {
   const encoded = Math.max(0, Math.min(65535, Math.round(detailMeters[i]) + elevationOffset));
   terrainBuffer.writeUInt16BE(encoded, detailOffset + i * 2);
 }
-writeFileSync(new URL('../dist/assets/worlds/halley/terrain.bin', import.meta.url), terrainBuffer);
+writeFileSync(new URL('../dist/assets/worlds/halley/terrain.bin', import.meta.url), packTerrain(terrainBuffer));
 
 const shapeSamples = new Float32Array(surfaceWidth * surfaceHeight * 5);
 for (let row = 0; row < surfaceHeight; row++) {

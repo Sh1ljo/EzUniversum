@@ -48,7 +48,7 @@ Measured on Intel UHD Graphics (Direct3D 11 through ANGLE), 844 × 889 drawing b
 | Cheaper vertical profile, core components only inside 16,000 light-years, 40 steps | 26 ms at 40% resolution, overview |
 | Mipmapped noise volume sampled with an explicit level from each sample's footprint | 6–8 ms at 40% resolution, all views |
 
-Without mipmaps, neighboring pixels fetched noise texels far apart in the volume and every fetch missed the texture cache; one 3D fetch per step cost 12 ms on its own. The footprint is the larger of the pixel's width at the sample's distance and a quarter of the step length.
+Without mipmaps, neighboring pixels fetched noise texels far apart in the volume and every fetch missed the texture cache; one 3D fetch per step cost 12 ms on its own. The footprint is the largest of the pixel's width at the sample's distance, a quarter of the step length and, while the ship moves at light-years per second, the travel blur left at that distance. Blurred samples blend two mipmap levels so the blur changes without steps; other samples read one level.
 
 Measured on the same GPU at 1920 × 1080, volume and star sprites together:
 

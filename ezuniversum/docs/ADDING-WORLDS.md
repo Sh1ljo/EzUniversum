@@ -66,6 +66,8 @@ To pair painted imagery with matching relief, set `terrain.heightmap` to a 1,440
 
 The global elevation grid packs meters into unsigned 16-bit samples with a default bias of 12,000 m. Set `terrain.elevationOffset` if a measured grid needs a different range, then rebuild the terrain binary. Ceres uses 30,000 m to retain its polar radii.
 
+`terrain.bin` ships packed without loss, at about 40% of the raw size, and the browser unpacks it while loading. The generators write this format. To convert a raw big-endian grid from another tool, laid out as the globe grid followed by the local relief tile, run `node scripts/pack-terrain.mjs <raw grid> dist/assets/worlds/<key>/terrain.bin`. `scripts/terrain_codec.py` offers `pack_terrain` and `unpack_terrain` for Python tools.
+
 ## Physical units and placement
 
 | Field | Meaning |
@@ -117,7 +119,7 @@ A star is placed by its sky position instead of an orbit, and its planets orbit 
 | `host` | The star a planet orbits. The planet must also be `lockedTo` its host. |
 | `orbit.periodDays` | Orbital period in Earth days, required with `host` |
 
-The planet's orbit is circular and edge-on as seen from the Sun. `longitudeDegrees` is its phase at J2000, measured from the point between the star and the Sun. To paint the globe, add a painter to `scripts/make-exoplanet-maps.mjs`. It receives a unit direction with +x toward the star and returns red, green and blue from 0 to 255 plus the elevation in meters. Point `map` and `detailMap` at `worlds/<key>/surface.webp` and `detail.webp`. For a landable planet, add `"heightmap": "<key>/heightmap.png"` and `"groundTint": "map"` to its `terrain`. Then run `node scripts/make-exoplanet-maps.mjs <key>` and `python scripts/finish-exoplanet-maps.py <key>`. You can also supply your own `map` and run `make-rocky-terrain.py --world <key>` for generated terrain. Each star with a `sky` position becomes an anchor for the floating world origin, so its planets can be landed on and walked on at full precision. The Encyclopedia lists the planets in the row under their star.
+A body with `"landable": false` needs a `clearance` of at least 1,000 km, the distance above its radius where the ship holds. The planet's orbit is circular and edge-on as seen from the Sun. `longitudeDegrees` is its phase at J2000, measured from the point between the star and the Sun. To paint the globe, add a painter to `scripts/make-exoplanet-maps.mjs`. It receives a unit direction with +x toward the star and returns red, green and blue from 0 to 255 plus the elevation in meters. Point `map` and `detailMap` at `worlds/<key>/surface.webp` and `detail.webp`. For a landable planet, add `"heightmap": "<key>/heightmap.png"` and `"groundTint": "map"` to its `terrain`. Then run `node scripts/make-exoplanet-maps.mjs <key>` and `python scripts/finish-exoplanet-maps.py <key>`. You can also supply your own `map` and run `make-rocky-terrain.py --world <key>` for generated terrain. Each star with a `sky` position becomes an anchor for the floating world origin, so its planets can be landed on and walked on at full precision. The Encyclopedia lists the planets in the row under their star.
 
 ## Where a new body appears in the Encyclopedia
 

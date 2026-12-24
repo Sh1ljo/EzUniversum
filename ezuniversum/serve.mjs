@@ -7,7 +7,7 @@ const root = fileURLToPath(new URL('./dist', import.meta.url));
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.jpg': 'image/jpeg',
-  '.json': 'application/json', '.webp': 'image/webp', '.glb': 'model/gltf-binary',
+  '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8',
 };
 const port = Number(process.env.EZUNIVERSUM_PORT || 4173);
 
@@ -20,12 +20,14 @@ createServer((request, response) => {
     const url = new URL(request.url, 'http://localhost');
     const pathname = url.pathname === '/' ? '/index.html' : decodeURIComponent(url.pathname);
     const file = resolve(root, '.' + pathname);
-    if (!file.startsWith(root + sep) || !statSync(file).isFile()) {
+    const status = file.startsWith(root + sep) ? statSync(file) : null;
+    if (!status?.isFile()) {
       response.writeHead(404).end();
       return;
     }
     response.writeHead(200, {
       'Content-Type': types[extname(file)] || 'application/octet-stream',
+      'Content-Length': status.size,
       'X-Content-Type-Options': 'nosniff',
       'Cache-Control': 'no-store',
     });

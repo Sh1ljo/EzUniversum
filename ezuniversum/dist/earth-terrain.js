@@ -1,4 +1,6 @@
 import { beachHeightKm, coastalHeight, createGroundDetail, shoreSignal } from './ground-detail.js';
+import { download } from './downloads.js';
+import { unpackTerrain } from './terrain-codec.js';
 import { surfaceContact, surfaceRotation } from './terrain-sampling.js';
 import { Euler, Quaternion, Vector3 } from './vendor/three.module.min.js';
 
@@ -19,10 +21,12 @@ function smoothstep(min, max, value) {
   return t * t * (3 - 2 * t);
 }
 
-export async function loadEarthTerrain() {
-  const response = await fetch(earthTerrainAsset);
-  if (!response.ok) throw new Error('Earth terrain could not load (HTTP ' + response.status + ')');
-  return createEarthTerrain(await response.arrayBuffer());
+export async function loadEarthTerrain(onShare) {
+  try {
+    return createEarthTerrain(await unpackTerrain(await download(earthTerrainAsset, onShare)));
+  } catch (error) {
+    throw new Error('Earth terrain could not load', { cause: error });
+  }
 }
 
 export function createEarthTerrain(buffer) {

@@ -24,3 +24,9 @@ test('a circular-orbit planet and its moon register from catalog data in parent-
   assert.throws(() => catalogOrder({ aster: { ...planet, terrain: { profile: 'unknown', seed: 1 } } }), /aster.*terrain/);
   assert.throws(() => catalogOrder({ testmoon: satellite }), /unknown parent/);
 });
+
+test('every body that cannot be landed on defines the distance that holds the ship off', () => {
+  for (const key of worldOrder) {
+    if (worlds[key].landable === false) assert.ok(worlds[key].clearance >= 1000, key);
+  }
+});

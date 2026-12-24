@@ -1,4 +1,7 @@
-import { rockyKeys, worldAsset } from './world-catalog.js';
+import { rockyKeys, worldAsset, worlds } from './world-catalog.js';
+import { createDownloadGroup, download } from './downloads.js';
+import { loadEarthTerrain } from './earth-terrain.js';
+import { unpackTerrain } from './terrain-codec.js';
 import { surfaceOrientation } from './world-orientation.js';
 import { Vector3 } from './vendor/three.module.min.js';
 import { bodies } from './flight.js';
@@ -22,6 +25,7 @@ export const crossRotation = [
 export const reliefOffset = 12000;
 const turn = 2 * Math.PI;
 const cellOffset = 4096;
+const measuredGridWeight = 15;
 
 function smoothstep(min, max, value) {
   const t = Math.max(0, Math.min(1, (value - min) / (max - min)));
@@ -63,13 +67,23 @@ function detailAmplitude(x, y, z, radiusKm) {
   return amplitudeRange[0] + (amplitudeRange[1] - amplitudeRange[0]) * strength;
 }
 
-export async function loadSurfaceTerrains(earthTerrain) {
-  const entries = await Promise.all(rockyKeys.map(async key => {
-    const response = await fetch(new URL('./assets/' + worldAsset(key, 'terrain.bin'), import.meta.url));
-    if (!response.ok) throw new Error(key + ' terrain could not load (HTTP ' + response.status + ')');
-    return [bodies[key], createRockyTerrain(key, await response.arrayBuffer())];
-  }));
-  return new Map([[bodies.earth, earthTerrain], ...entries]);
+export async function loadTerrains() {
+  const track = createDownloadGroup('Loading terrain', .01, .35);
+  const earth = loadEarthTerrain(track(measuredGridWeight));
+  const entries = await Promise.all([
+    earth.then(terrain => [bodies.earth, terrain]),
+    ...rockyKeys.map(key => loadRockyTerrain(key, track('grid' in worlds[key].terrain || 'heightmap' in worlds[key].terrain ? measuredGridWeight : 1))),
+  ]);
+  return new Map(entries);
+}
+
+async function loadRockyTerrain(key, onShare) {
+  try {
+    const packed = await download(new URL('./assets/' + worldAsset(key, 'terrain.bin'), import.meta.url), onShare);
+    return [bodies[key], createRockyTerrain(key, await unpackTerrain(packed))];
+  } catch (error) {
+    throw new Error(key + ' terrain could not load', { cause: error });
+  }
 }
 
 function heightGrid(bytes, width, height, repeatY, elevationOffset = reliefOffset) {
