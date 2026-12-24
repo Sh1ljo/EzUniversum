@@ -27,7 +27,7 @@ The simulation uses Newtonian gravity, with a pseudo-relativistic pull and ray-t
 - **Vercel:** set the root directory to `ezuniversum`. `vercel.json` points to `dist`.
 - **Other hosts:** serve HTML, JavaScript, CSS, and JSON with `Cache-Control: max-age=0, must-revalidate`. File names carry no version, so a longer lifetime can mix old and new modules after an update.
 - **Compression:** let the host compress HTML, JavaScript, CSS, JSON, and SVG. Terrain files are already packed and must be served as they are, without a `Content-Encoding` header.
-- **Before sharing links:** social networks need an absolute image address. Once the domain is known, change `og:image` in `dist/index.html` from `./assets/ui/share.jpg` to the full URL. The button in `dist/404.html` leads to `/`; adjust it when hosting under a sub-path.
+- **Changing the domain:** the live address is https://ezuniversum.gabyshiljo.workers.dev/. Social networks need absolute addresses, so update `og:url` and `og:image` in `dist/index.html` when it changes. The button in `dist/404.html` leads to `/`; adjust it when hosting under a sub-path.
 
 The first visit downloads about 43 MB. Browsers need WebGL 2 and `DecompressionStream`: Chrome or Edge 80, Firefox 113, Safari 16.4, or newer.
 

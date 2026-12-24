@@ -1,6 +1,7 @@
 {
   "name": "ezuniversum",
   "compatibility_date": "2026-12-24",
+  "workers_dev": true,
   "assets": {
     "directory": "./ezuniversum/dist",
     "not_found_handling": "404-page"
