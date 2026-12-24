@@ -982,3 +982,69 @@ test('encyclopedia covers every celestial body with highlights, full data, and f
     assert.ok(entry.source.startsWith('https://science.nasa.gov/'), key);
   }
 });
+
+test('trips from another galaxy end at the exact viewing distance without touching a body', () => {
+  try {
+    for (const key of ['earth', 'moon', 'phobos', 'proxima-b', 'cancri-55e', 'kelt-9b']) {
+      recenterOn(bodies['sombrero-core']);
+      const flight = createFlight();
+      flight.reset('sombrero-core');
+      const target = bodies[key];
+      const viewingDistance = target.radius * 2.8;
+      flight.startCourse(target, viewingDistance);
+      for (let frame = 0; flight.destination && frame < 3600; frame++) {
+        flight.advance(noThrust, 1 / 60);
+        assert.equal(flight.contactBody, null, key);
+        if (systemAt(flight.position) === systemAt(target.position)) {
+          const shift = recenterOn(systemAt(target.position));
+          if (shift) flight.shiftOrigin(shift);
+        }
+      }
+      assert.equal(flight.viewingBody, target, key);
+      assert.ok(Math.abs(flight.position.distanceTo(target.position) / viewingDistance - 1) < 1e-6, key);
+    }
+  } finally {
+    recenterOn(bodies.sun);
+  }
+});
+
+test('a landed ship finds a route to the parent body from every side of a close moon', () => {
+  for (const key of ['mimas', 'enceladus', 'tethys', 'dione', 'phobos', 'io']) {
+    const moon = bodies[key];
+    const parent = bodies[moon.parent];
+    const toParent = parent.position.clone().sub(moon.position).normalize();
+    for (const angle of [0, 1, 2, 3, Math.PI]) {
+      const flight = createFlight();
+      const outward = toParent.clone().applyAxisAngle(new Vector3(0, 1, 0), angle);
+      flight.position.copy(moon.position).addScaledVector(outward, moon.radius + moon.clearance + 1e-6);
+      flight.startCourse(parent, parent.radius * 6);
+      assert.equal(flight.destination, parent, key + ' at ' + angle);
+    }
+  }
+});
+
+test('forward thrust at the touchdown cruise speed leaves stars, giants and black holes', () => {
+  try {
+    for (const key of ['sun', 'jupiter', 'trappist-1', 'sgr-a', 'sombrero-core']) {
+      const body = bodies[key];
+      recenterOn(systemAt(body.position));
+      const flight = createFlight();
+      const outward = new Vector3(1, .2, .1).normalize();
+      flight.holdAt(body.position.clone().addScaledVector(outward, body.radius + body.clearance * 1.0001 + .01), body);
+      const descent = outward.clone().multiplyScalar(-Math.max(1, body.clearance * .01));
+      for (let frame = 0; !flight.contactBody && frame < 3600; frame++) flight.advance(descent, 1 / 60);
+      assert.equal(flight.contactBody, body, key);
+      flight.releaseThrust();
+      const climb = new Vector3().crossVectors(outward, new Vector3(0, 1, 0)).normalize()
+        .addScaledVector(outward, .22).normalize().multiplyScalar(1000 / 3600);
+      const contactDistance = flight.position.distanceTo(body.position);
+      for (let frame = 0; frame < 600; frame++) {
+        flight.advance(climb, 1 / 60);
+        assert.equal(flight.contactBody, null, key);
+      }
+      assert.ok(flight.position.distanceTo(body.position) > contactDistance + .3, key);
+    }
+  } finally {
+    recenterOn(bodies.sun);
+  }
+});

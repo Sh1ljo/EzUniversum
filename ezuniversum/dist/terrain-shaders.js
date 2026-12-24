@@ -68,11 +68,10 @@ const detailVariationShader = `
   }
 
   float cellNoise(vec3 point, uint salt) {
-    point += 4096.0;
     vec3 base = floor(point);
     vec3 f = point - base;
     f = f * f * (3.0 - 2.0 * f);
-    uvec3 cell = uvec3(base);
+    uvec3 cell = uvec3(ivec3(base) + 4096);
     float bottom = mix(mix(cellHash(cell, salt), cellHash(cell + uvec3(1, 0, 0), salt), f.x),
                        mix(cellHash(cell + uvec3(0, 1, 0), salt), cellHash(cell + uvec3(1, 1, 0), salt), f.x), f.y);
     float top = mix(mix(cellHash(cell + uvec3(0, 0, 1), salt), cellHash(cell + uvec3(1, 0, 1), salt), f.x),
@@ -235,9 +234,9 @@ export const terrainVertex = `${vertexHeader}
       w *= w;
       w /= w.x + w.y + w.z;
       float relief = 0.0;
-      if (w.x > 0.004) relief += w.x * tileHeight(tile.yz, reliefLod);
-      if (w.y > 0.004) relief += w.y * tileHeight(tile.zx, reliefLod);
-      if (w.z > 0.004) relief += w.z * tileHeight(tile.xy, reliefLod);
+      if (w.x > 0.000005) relief += w.x * tileHeight(tile.yz, reliefLod);
+      if (w.y > 0.000005) relief += w.y * tileHeight(tile.zx, reliefLod);
+      if (w.z > 0.000005) relief += w.z * tileHeight(tile.xy, reliefLod);
       return relief;
     }
   #endif
@@ -270,7 +269,7 @@ export const terrainVertex = `${vertexHeader}
         return;
       }
     #endif
-    float distanceKm = length(basePosition + radial * point.base);
+    float distanceKm = sqrt(terrainLod.x * radiusKm * radiusKm + dot(point.offsetKm, point.offsetKm));
     vec2 coarse;
     float relief = groundRelief(point.offsetKm, distanceKm, coarse);
     #ifdef ROCKY

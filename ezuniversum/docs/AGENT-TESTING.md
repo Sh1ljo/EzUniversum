@@ -225,7 +225,7 @@ Installed only in test mode. All functions return `EZ.state()` (or a promise of 
 - `EZ.undock()` / `EZ.autoDock()` — the F action (context-dependent).
 - `EZ.skipDocking()` — the X action.
 - `EZ.rearView()` — the B action.
-- `EZ.toggleWalk()` — the G action (step out / board; no-op off terrain).
+- `EZ.toggleWalk()` — the G action (step out / board; no-op off terrain and on water).
 - `EZ.jump()` — Space on foot.
 - `EZ.view(bool?)` — set ship/cockpit view, or toggle with no argument.
 - `EZ.startExpedition(id)` — start an expedition and fly to its first step (from the ISS it starts but waits; undock, then `EZ.flyToStep()`).

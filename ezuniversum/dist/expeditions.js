@@ -193,11 +193,15 @@ export function createExpeditionTracker(flight, terrains) {
   }
 
   function approachPosition(step, result) {
+    return approachOffset(step, result).add(bodies[step.body].position);
+  }
+
+  function approachOffset(step, result) {
     const body = bodies[step.body];
     siteDirection(step, result);
     const altitudeKm = step.kind === 'flyby' ? step.altitudeKm + 1 : 1.2;
     const elevationKm = terrains.get(body).heightAt(result);
-    return result.multiplyScalar(body.radius + elevationKm + altitudeKm).add(body.position);
+    return result.multiplyScalar(body.radius + elevationKm + altitudeKm);
   }
 
   function surfaceDistance(step, position) {
@@ -261,6 +265,6 @@ export function createExpeditionTracker(flight, terrains) {
     get step() { return expedition?.steps[stepIndex] ?? null; },
     get complete() { return !!expedition && stepIndex === expedition.steps.length; },
     get walkedMeters() { return walkedMeters; },
-    start, stop, update, siteDirection, approachPosition, surfaceDistance, measureSite,
+    start, stop, update, siteDirection, approachPosition, approachOffset, surfaceDistance, measureSite,
   };
 }

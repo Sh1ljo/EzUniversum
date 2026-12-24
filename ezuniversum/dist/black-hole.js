@@ -33,6 +33,7 @@ const lensFragment = `
   const float PI = ${Math.PI};
   const float SEAM_BLEND = 0.7;
   const float PEAK_PROFILE = 0.4878;
+  const float CAMERA_DISK_FADE = 0.03;
 
   float hash(vec2 p) {
     p = fract(p * vec2(123.34, 456.21));
@@ -169,7 +170,7 @@ const lensFragment = `
         float radius = 1.0 / max(crossingU, 1e-6);
         if (radius > diskRadii.x && radius < diskRadii.y) {
           vec3 hit = (cos(diskAngle) * radial + sin(diskAngle) * across) * radius;
-          vec4 emission = diskLight(hit, radius, angularMomentum, observerShift);
+          vec4 emission = diskLight(hit, radius, angularMomentum, observerShift) * smoothstep(0.0, CAMERA_DISK_FADE, diskAngle);
           disk += transmittance * emission.rgb;
           transmittance *= 1.0 - emission.a;
         }

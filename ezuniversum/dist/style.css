@@ -416,6 +416,7 @@ h1, #body-name { margin: 0; font-size: 2.25rem; font-weight: 650; line-height: 1
 .play-icon { border: 5px solid transparent; border-left: 8px solid currentColor; border-right: 0; }
 .key-legend { grid-column: 3; justify-self: end; padding: 5px 8px; background: #07080cb0; color: var(--muted); font-size: .74rem; pointer-events: none; }
 .key-legend dl { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 12px; margin: 0; }
+.key-legend dl[hidden] { display: none; }
 .key-legend dt { display: flex; white-space: nowrap; }
 .key-legend dl div { display: flex; align-items: center; gap: 4px; }
 .key-legend dd { margin: 0; }

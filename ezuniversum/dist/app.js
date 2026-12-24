@@ -219,7 +219,13 @@ const steeringAngles = new Euler(0, 0, 0, 'YXZ');
 const localSwing = new Vector3();
 const departureStart = new Quaternion();
 const guidedGoal = new Quaternion();
-const maxGuidedFollowRate = 150 * Math.PI / 180;
+const automaticTurnAcceleration = 600 * Math.PI / 180;
+const automaticTurnResponse = 10;
+const galaxyShortHop = .25;
+const turnVelocity = new Vector3();
+const desiredTurn = new Vector3();
+const remainingTurn = new Vector3();
+let turningAutomatically = false;
 const turnRoll = new Quaternion();
 const turnPart = new Quaternion();
 const goalDelta = new Quaternion();
@@ -612,6 +618,8 @@ function refreshCourse() {
   byId('guide-fly').disabled = !!docking.phase || walk.active;
   cameraToggle.disabled = !!docking.phase || walk.active;
   courseButton.hidden = !!docking.phase || walk.active || !!openPanel || (!targetSelected && !guiding);
+  byId('flight-legend').hidden = walk.active;
+  byId('walk-legend').hidden = !walk.active;
   courseProgress.hidden = !!openPanel || (!guiding && (!flight.viewingBody || targetSelected));
   courseControls.hidden = courseButton.hidden && courseProgress.hidden;
   courseButton.textContent = guiding || stationRequest ? 'Cancel flight' : 'Go To ' + destination.name;
@@ -638,7 +646,7 @@ function updateFlightStatus() {
     else if (body?.blackHole) status = 'Holding at the edge of ' + body.name + ' · ' + departureHint;
     else if (body && !body.landable) status = 'Holding above ' + body.name + '’s clouds · ' + departureHint;
     else if (walk.active) status = 'On foot · WASD to walk · Shift to sprint · Space to jump · G to board';
-    else if (body === bodies.earth && earthTerrain.isWater(flight.position)) status = 'At sea · ' + departureHint;
+    else if (terrains.get(body)?.isWater(terrainPosition.subVectors(flight.position, body.position))) status = 'At sea' + (body === bodies.earth ? '' : ' on ' + body.name) + ' · ' + departureHint;
     else if (terrains.has(body)) status = 'Landed on ' + body.name + ' · G to walk · ' + departureHint;
     else if (body) status = 'Landed on ' + body.name + ' · ' + departureHint;
   }
@@ -648,6 +656,43 @@ function updateFlightStatus() {
 function updateCourseProgress() {
   const percent = Math.floor(flight.courseProgress * 100);
   if (courseProgress.value !== percent) courseProgress.value = percent;
+}
+
+function holdHeading() {
+  goal.copy(orientation);
+  turningAutomatically = false;
+  turnVelocity.set(0, 0, 0);
+}
+
+function turnAutomatically() {
+  turningAutomatically = true;
+  guidedGoalValid = false;
+}
+
+function rotationVector(rotation, result) {
+  const sine = Math.hypot(rotation.x, rotation.y, rotation.z);
+  const angle = 2 * Math.atan2(sine, Math.abs(rotation.w));
+  return result.set(rotation.x, rotation.y, rotation.z).multiplyScalar(sine > 1e-12 ? Math.sign(rotation.w || 1) * angle / sine : 0);
+}
+
+function easeTowardGoal(seconds) {
+  if (guidedGoalValid) rotationVector(goalDelta.copy(guidedGoal).invert().premultiply(goal), desiredTurn).divideScalar(seconds);
+  else desiredTurn.set(0, 0, 0);
+  desiredTurn.clampLength(0, MAX_GUIDED_TURN_RATE);
+  rotationVector(goalDelta.copy(orientation).invert().premultiply(goal), remainingTurn);
+  const angle = remainingTurn.length();
+  if (angle > 1e-9) {
+    const closingRate = Math.min(angle * -Math.expm1(-automaticTurnResponse * seconds) / seconds, Math.sqrt(automaticTurnAcceleration * angle));
+    desiredTurn.addScaledVector(remainingTurn, closingRate / angle);
+  }
+  desiredTurn.clampLength(0, MAX_GUIDED_TURN_RATE).sub(turnVelocity).clampLength(0, automaticTurnAcceleration * seconds);
+  turnVelocity.add(desiredTurn);
+  const step = turnVelocity.length() * seconds;
+  if (step > 0) orientation.premultiply(turnPart.setFromAxisAngle(desiredTurn.copy(turnVelocity).normalize(), step)).normalize();
+  if (!flight.destination && angle < 1e-4 && step < 1e-4) {
+    orientation.copy(goal);
+    holdHeading();
+  }
 }
 
 function isDeparting() {
@@ -683,18 +728,39 @@ async function beginCourse(key, expeditionStep = null) {
   heldThrustKeys.clear();
   const body = flightTargets[key];
   const rendezvous = key === 'iss' ? docking.rendezvous : null;
+  const courseUp = galaxyViews.has(body) ? body.north : worldUp;
+  if (flight.viewingBody === body && !expeditionStep && (rendezvous || galaxyDestinations[key])) {
+    if (rendezvous) goal.copy(rendezvous.orientation);
+    else {
+      viewMatrix.lookAt(origin, viewDirection.subVectors(body.position, flight.position), courseUp);
+      goal.setFromRotationMatrix(viewMatrix);
+    }
+    turnAutomatically();
+    targetSelected = false;
+    refreshCourse();
+    return;
+  }
   const approach = expeditionStep ? expeditionProgress.approachPosition(expeditionStep, expeditionSite)
     : galaxyDestinations[key] ? galaxyViewpointPosition(key) : null;
   viewDirection.subVectors(rendezvous?.position ?? approach ?? body.position, flight.position).normalize();
   if (!viewDirection.lengthSq()) viewDirection.set(0, 0, -1).applyQuaternion(orientation);
-  viewMatrix.lookAt(origin, viewDirection, galaxyViews.has(body) ? body.north : worldUp);
+  viewMatrix.lookAt(origin, viewDirection, courseUp);
   goal.setFromRotationMatrix(viewMatrix);
   departureStart.copy(orientation);
   guidedGoalValid = false;
   const berthTurn = rendezvous ? QUINTIC_PEAK_RATE * goal.angleTo(rendezvous.orientation) / MAX_GUIDED_TURN_RATE / RENDEZVOUS_TURN_SPAN : 0;
+  const turnTo = heading => {
+    viewMatrix.lookAt(origin, heading, courseUp);
+    return orientation.angleTo(goal.setFromRotationMatrix(viewMatrix));
+  };
+  const leavesView = galaxyViews.has(body) && approach.distanceTo(flight.position) > galaxyShortHop * approach.distanceTo(body.position);
+  const arrival = rendezvous ? { homeCenter: stationHomePosition }
+    : expeditionStep ? { siteOffset: expeditionProgress.approachOffset(expeditionStep, new Vector3()) } : {};
   try {
-    flight.startCourse(body, rendezvous || approach ? 0 : scene.viewingRadius(key), orientation.angleTo(goal), rendezvous, approach,
-      galaxyViews.has(body) ? galaxyDeparture : null, berthTurn);
+    flight.startCourse(body, rendezvous || approach ? 0 : scene.viewingRadius(key), turnTo, rendezvous, approach,
+      leavesView ? galaxyDeparture : null, berthTurn, arrival);
+    turningAutomatically = true;
+    turnVelocity.set(0, 0, 0);
     expeditionApproach = expeditionStep;
   } catch (error) {
     console.error(error);
@@ -822,7 +888,7 @@ function cancelCourse() {
     flight.cancelCourse();
     expeditionApproach = null;
     targetSelected = false;
-    goal.copy(orientation);
+    holdHeading();
     refreshCourse();
   }
 }
@@ -1063,7 +1129,7 @@ function toggleWalk() {
   heldThrustKeys.clear();
   heldRollKeys.clear();
   rearView = false;
-  goal.copy(orientation);
+  holdHeading();
   if (walk.active) walk.steer(goal, 0, 0);
   orientation.copy(goal);
   refreshCourse();
@@ -1108,7 +1174,7 @@ function resetFlight() {
   response.docking = !!docking.phase;
   response.dockGear = docking.gear;
   response.roll = response.liftThrust = 0;
-  goal.copy(orientation);
+  holdHeading();
   refreshCourse();
   drag = null;
   response.bank = response.pitch = response.swingYaw = response.drive = response.strafe = response.warp = response.guided = response.landed = 0;
@@ -1214,7 +1280,7 @@ function useDocking() {
 }
 
 function syncDockingPose() {
-  goal.copy(orientation);
+  holdHeading();
   response.drive = docking.mainThrust;
   response.liftThrust = docking.liftThrust;
   if (!docking.phase) {
@@ -1510,6 +1576,7 @@ function aimAtExpeditionSite(step, alongHorizon) {
   trackHomeOrbit = false;
   viewMatrix.lookAt(origin, viewDirection, worldUp);
   goal.setFromRotationMatrix(viewMatrix);
+  turnAutomatically();
 }
 
 function departurePitch(body, forward) {
@@ -1543,6 +1610,7 @@ function setSurfaceHeading(body, forward = 0) {
     viewMatrix.lookAt(origin, viewDirection, localUp);
   }
   goal.setFromRotationMatrix(viewMatrix);
+  turnAutomatically();
 }
 
 function updateFlight(seconds) {
@@ -1646,14 +1714,9 @@ function advanceShip(elapsed, dt) {
     const turn = flight.alignmentProgress;
     orientation.slerpQuaternions(departureStart, goal, turn ** 3 * (10 + turn * (6 * turn - 15)));
     if (!isDeparting()) refreshCourse();
+  } else if (turningAutomatically) {
+    if (dt > 0) easeTowardGoal(dt);
   } else {
-    if (flight.destination && guidedGoalValid) {
-      goalDelta.copy(guidedGoal).invert().premultiply(goal);
-      const followAngle = goalDelta.angleTo(turnPart.identity());
-      const followLimit = maxGuidedFollowRate * dt;
-      if (followAngle > followLimit) goalDelta.copy(turnPart.slerp(goalDelta, followLimit / followAngle));
-      orientation.premultiply(goalDelta).normalize();
-    }
     const turnRate = orientation.angleTo(goal) > .5 ? 2.5 : 10;
     orientation.slerp(goal, -Math.expm1(-dt * turnRate));
   }
@@ -1891,7 +1954,7 @@ viewport.addEventListener('pointermove', (event) => {
   cancelCourse();
   expeditionApproach = null;
   trackHomeOrbit = false;
-  if (!drag.moved) goal.copy(orientation);
+  if (!drag.moved) holdHeading();
   drag.moved = true;
 
   const sensitivity = Math.PI / Math.max(480, viewport.clientHeight);
@@ -1954,7 +2017,7 @@ window.addEventListener('keydown', (event) => {
     event.preventDefault();
     cancelCourse();
     trackHomeOrbit = false;
-    if (!heldRollKeys.size) goal.copy(orientation);
+    if (!heldRollKeys.size) holdHeading();
     heldRollKeys.add(key);
   } else if (key === 'r') {
     resetFlight();
@@ -2220,6 +2283,7 @@ function testLookAt(point) {
   viewMatrix.lookAt(origin, viewDirection, worldUp);
   goal.setFromRotationMatrix(viewMatrix);
   orientation.copy(goal);
+  holdHeading();
 }
 
 function testSteer(yaw, pitch = 0) {
@@ -2227,6 +2291,8 @@ function testSteer(yaw, pitch = 0) {
   cancelCourse();
   expeditionApproach = null;
   trackHomeOrbit = false;
+  turningAutomatically = false;
+  turnVelocity.set(0, 0, 0);
   if (walk.active) walk.steer(goal, -yaw, pitch);
   else {
     const sensitivity = Math.PI / Math.max(480, viewport.clientHeight);
@@ -2349,7 +2415,7 @@ async function testTraceCourse(key, options = {}) {
   const settleSeconds = options.settleSeconds ?? 1.5;
   const dt = 1 / fps;
   await testGoTo(key);
-  if (!flight.destination) throw new Error('No guided course to ' + key + ': ' + courseMessage);
+  if (!flight.destination && flight.viewingBody !== flightTargets[key]) throw new Error('No guided course to ' + key + ': ' + courseMessage);
   const target = key === 'iss' ? docking.rendezvous : flightTargets[key];
   const radius = target.radius ?? 0;
   const previous = new Quaternion().copy(orientation);
@@ -2401,8 +2467,8 @@ function testPark() {
   walk.leave(orientation);
   cancelCourse();
   flight.releaseViewingHold();
-  flight.driveVelocity.set(0, 0, 0);
-  flight.driftVelocity.set(0, 0, 0);
+  flight.holdAt(flight.position, null);
+  holdHeading();
   expeditionApproach = null;
   trackHomeOrbit = false;
 }
@@ -2488,7 +2554,7 @@ function testLandAt(key, options = {}) {
   testDirection.normalize();
   flight.position.copy(body.position)
     .addScaledVector(testDirection, body.radius + terrain.heightAt(testDirection) + body.clearance + .0005);
-  for (let index = 0; index < 3600 && !flight.contactBody; index++) flight.advance(testIdle, 1 / 60);
+  for (let index = 0; index < 7200 && !flight.contactBody; index++) flight.advance(testIdle, 1 / 60);
   if (flight.contactBody !== body) {
     throw new Error('landAt() did not settle on ' + body.name + '. Contact body: ' + (testKeyOf(flight.contactBody) ?? 'none'));
   }

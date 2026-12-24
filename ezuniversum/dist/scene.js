@@ -1399,7 +1399,7 @@ export async function createScene(viewport, terrains) {
     return screenBearing(projected, camera.projectionMatrix, width, height, bearing);
   }
   function viewingRadius(key) {
-    const halfHeight = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const halfHeight = Math.tan(THREE.MathUtils.degToRad((camera.fov - lastFovBoost) / 2));
     const halfAngle = Math.atan(.76 * halfHeight * Math.min(1, camera.aspect));
     const body = bodies[key];
     return (body.rings?.outer ?? body.accretionDisk?.outer ?? (key === 'halley' ? 11.5 : body.radius)) / Math.sin(halfAngle);
